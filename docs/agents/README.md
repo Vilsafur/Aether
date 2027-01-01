@@ -2,6 +2,8 @@
 
 [Audit technique de référence](audit-fb7afe2.md) · [Backlog GitHub et lot 1 validé](backlog.md)
 
+[Disponibilité des frais Kraken après AET-001](kraken-fees.md)
+
 L'équipe est une configuration versionnée de profils Codex, pas huit processus qui tournent en permanence. Les profils peuvent être lancés indépendamment ou mobilisés par la session principale. Cette première version n'installe aucun ordonnanceur, ne lance pas le bot et ne configure ni CI ni accès de production.
 
 ## Démarrage
