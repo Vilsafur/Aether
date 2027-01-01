@@ -15,4 +15,9 @@ export class AppContext {
   readonly notifiers = new Registry<Notifier>('notifier')
   readonly commands = new Registry<AppCommand>('command')
   readonly stores = new Registry<Store>('store')
+  readonly shutdown = new AbortController()
+
+  get signal(): AbortSignal {
+    return this.shutdown.signal
+  }
 }

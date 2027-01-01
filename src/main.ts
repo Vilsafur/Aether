@@ -1,6 +1,6 @@
 import { AppContext } from './core/AppContext.js'
-import { Cli } from './core/Cli.js'
 import { PluginManager } from './core/PluginManager.js'
+import { runApplication } from './core/runApplication.js'
 import analyzeCommandPlugin from './plugins/commands/analyze-command.js'
 import botCommandPlugin from './plugins/commands/bot-command.js'
 import checkStrategyCommandPlugin from './plugins/commands/check-strategy-command.js'
@@ -32,28 +32,22 @@ const pluginManager = new PluginManager(app, {
   ],
 })
 
-await pluginManager.load(fakeExchangePlugin)
-await pluginManager.load(krakenExchangePlugin)
-await pluginManager.load(consoleNotifierPlugin)
-await pluginManager.load(memoryStorePlugin)
-await pluginManager.load(sqliteStorePlugin)
-await pluginManager.load(analyzeCommandPlugin)
-await pluginManager.load(retrieveCandleCommandPlugin)
-await pluginManager.load(retrieveFeeCommandPlugin)
-await pluginManager.load(checkStrategyCommandPlugin)
-await pluginManager.load(botCommandPlugin)
-await pluginManager.load(alwaysBuyPlugin)
-await pluginManager.load(trendFollowingPlugin)
-
-await pluginManager.startAll()
-
-const cli = new Cli(app, {
-  name: app.config.get('app.name'),
-  version: app.config.get('app.version'),
-  description: app.config.get('app.description'),
-})
-cli.configure()
-
-await cli.run(process.argv)
-
-await pluginManager.stopAll()
+process.exitCode = await runApplication(
+  app,
+  pluginManager,
+  [
+    fakeExchangePlugin,
+    krakenExchangePlugin,
+    consoleNotifierPlugin,
+    memoryStorePlugin,
+    sqliteStorePlugin,
+    analyzeCommandPlugin,
+    retrieveCandleCommandPlugin,
+    retrieveFeeCommandPlugin,
+    checkStrategyCommandPlugin,
+    botCommandPlugin,
+    alwaysBuyPlugin,
+    trendFollowingPlugin,
+  ],
+  process.argv,
+)

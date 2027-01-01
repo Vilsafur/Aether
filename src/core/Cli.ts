@@ -9,7 +9,7 @@ export interface CliMetadata {
 }
 
 export class Cli {
-  private readonly program = new Command()
+  private readonly program = new Command().exitOverride()
 
   constructor(
     private readonly app: AppContext,

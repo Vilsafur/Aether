@@ -43,14 +43,23 @@ export class PluginManager {
 
   async startAll(): Promise<void> {
     for (const plugin of this.plugins.values()) {
+      if (this.app.signal.aborted) break
       await plugin.start?.(this.app)
     }
   }
 
   async stopAll(): Promise<void> {
-    for (const plugin of [...this.plugins.values()].reverse()) {
-      await plugin.stop?.(this.app)
+    const plugins = [...this.plugins.values()].reverse()
+    this.plugins.clear()
+    const failures: unknown[] = []
+    for (const plugin of plugins) {
+      try {
+        await plugin.stop?.(this.app)
+      } catch (error) {
+        failures.push(error)
+      }
     }
+    if (failures.length) throw new AggregateError(failures, 'Échec de l’arrêt des plugins')
   }
 
   list(): string[] {
