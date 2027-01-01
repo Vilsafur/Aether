@@ -4,24 +4,30 @@ Le [rapport validé](audit-fb7afe2.md) motive les 33 [issues GitHub](https://git
 
 ## Décision du Product Owner
 
-Le PO a validé les quatre jalons, les 33 missions, les cinq lots de phase 0 et la gouvernance. Seul le [lot 1](https://github.com/Vilsafur/Aether/issues?q=label%3Alot-1) est autorisé à démarrer. Les fusions restent soumises à sa décision.
+Le PO a validé le plan initial puis la stabilisation. Le Lead peut enchaîner les missions de phase 0, organiser les revues et ouvrir les PR. Le PO conserve les arbitrages structurels, les décisions financières, les fusions et la clôture de phase. Le passage à la phase 1 exige une autorisation distincte.
 
-### Lot 1 — Quatre périmètres indépendants
+## Référence vérifiée après fusion
 
-| Mission | Propriétaire et chemins réservés | Preuve à fournir |
+La [PR #44](https://github.com/Vilsafur/Aether/pull/44) a été fusionnée manuellement dans `main` à la révision `8f5bb1f`. Les brouillons #35 à #38 ont été fermés sans fusion séparée. Les issues du lot 1 (#1, #5, #6, #11) et de stabilisation sont fermées. La [CI du push sur main](https://github.com/Vilsafur/Aether/actions/runs/53193752015) confirme 140 tests réussis, avec 92,90 % des instructions, 87,78 % des branches, 95,13 % des fonctions et 93,13 % des lignes couvertes.
+
+| Stabilisation | Issue fermée | Résultat |
 |---|---|---|
-| 001 | exchange_specialist · src/utils/kraken-client.ts, src/plugins/exchanges/kraken-exchange.ts, src/core/Config.ts et tests associés | Lectures publiques sans identifiants, refus de transport privé hors mocks, tests de destination, concurrence et délais |
-| 005 | core_developer A · src/plugins/commands/{analyze,retrieve-fees}-command.ts et tests dédiés aux deux commandes | false ou rejet bloque chaque appel en aval, true conserve le chemin valide |
-| 006 | core_developer B · src/core/Money.ts et test/core/Money.test.ts | Bornes, échelles et immuabilité vérifiées sans modifier Portfolio ni Trade |
-| 011 | sre · .github/workflows et tests du workflow | Contrôles Node 24 sans secrets, seuils conservés et échec visible |
+| AET-034 | [#39](https://github.com/Vilsafur/Aether/issues/39) | Cohérence BTC/EUR dans FakeExchange |
+| AET-035 | [#40](https://github.com/Vilsafur/Aether/issues/40) | Vérification Biome rétablie |
+| AET-036 | [#41](https://github.com/Vilsafur/Aether/issues/41) | [Exposition npm et remédiation](npm-stabilisation.md) |
+| AET-037 | [#42](https://github.com/Vilsafur/Aether/issues/42) | Tests déterministes, seuils inchangés |
+| AET-038 | [#43](https://github.com/Vilsafur/Aether/issues/43) | Intégration du lot 1 et [restriction des frais privés](kraken-fees.md) |
 
-Après accord, isoler chaque mission dans son worktree. Deux instances distinctes du profil core peuvent travailler en parallèle. Avec une seule, traiter 005 puis 006. Conserver les contrats partagés stables dans ce lot. En cas de changement nécessaire, le Lead séquence les consommateurs avant intégration. QA et Risk examinent les preuves indépendamment.
+## Travaux de phase 0 après la PR #44
 
-Intégrer d’abord 011 pour établir la référence, puis 005, 006 et 001 après contrôles individuels et combinés. Documenter les échecs préexistants sans diminuer les seuils. Joindre à chaque PR les résultats de npm ci, typecheck, biome:check, test, test:coverage et build selon les [modèles](templates.md). Aucune fusion automatique.
+| Lot | Missions | Dépendances d’intégration |
+|---|---|---|
+| 2 | 002 et 003 | Deux chantiers indépendants, normalisation et stockage |
+| 3 | 009 et 010 | Séquencer les modifications Kraken après 002 et l’horloge après 003 |
+| 4 | 004 et 007 | Valider les trois fenêtres à date commune et les unités des transactions après stabilisation des frais |
+| 5 | 008 et 012 | Intégrer la comptabilité après 007 et l’arrêt de la boucle après 004 |
 
-### Autres travaux parallélisables en phase 0
-
-003 est aussi sans prérequis technique. Le Lead la réserve au lot suivant car la migration de Store touche les appelants et peut croiser les commandes. Après le lot 1, mener 003 et 002 en parallèle. Séquencer 009 après 002 dans le même adaptateur. Après stabilisation des signatures, 010 et 007 peuvent avancer indépendamment. Ensuite 004 et 008 sont disjointes. Terminer par 012 après stabilisation de la boucle.
+Les composants indépendants peuvent être préparés en parallèle sur des branches isolées. Les contrats et les dépendances sont vérifiés sur la branche d’intégration. Les statuts courants sont dans le [jalon GitHub](https://github.com/Vilsafur/Aether/milestone/1). Les avis QA et Risk portent sur les révisions examinées.
 
 ## Lecture du backlog
 
