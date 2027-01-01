@@ -4,6 +4,20 @@ import type { Store } from '../contracts/Store.js'
 import type { Pair } from '../core/Pair.js'
 import { getIntervalInMin } from './kraken-client.js'
 
+export function validateAsOf(value: number): number {
+  if (!Number.isSafeInteger(value) || value <= 0 || !Number.isFinite(new Date(value).getTime())) {
+    throw new RangeError('Invalid decision timestamp')
+  }
+  return value
+}
+
+/** UTC range of candle opens whose close is known by asOf. */
+export function candleWindow(asOf: number, interval: Interval, count: number) {
+  const duration = getIntervalInMin(interval) * 60_000
+  const until = Math.floor(validateAsOf(asOf) / duration) * duration
+  return { since: until - count * duration, until, duration }
+}
+
 export const retrieveCandles = async (
   exchange: Exchange,
   notifier: Notifier,
@@ -11,7 +25,9 @@ export const retrieveCandles = async (
   pair: Pair,
   interval: Interval,
   exchangeName: string,
+  asOf = Date.now(),
 ): Promise<void> => {
+  validateAsOf(asOf)
   const intervalInMinutes = getIntervalInMin(interval)
   const intervalInMilliseconds = intervalInMinutes * 60_000
 
@@ -24,12 +40,14 @@ export const retrieveCandles = async (
     return
   }
 
-  const now = Date.now()
-
   const closedCandles = candles.filter((candle) => {
     const candleClosingTimestamp = candle.timestamp + intervalInMilliseconds
 
-    return candleClosingTimestamp <= now
+    return (
+      Number.isSafeInteger(candle.timestamp) &&
+      candle.timestamp > 0 &&
+      candleClosingTimestamp <= asOf
+    )
   })
 
   if (closedCandles.length === 0) {

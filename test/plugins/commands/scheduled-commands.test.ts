@@ -109,7 +109,12 @@ it.each([
     ]),
   )
   const selected = custom ? 'override' : 'default'
-  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair, exchange: selected, store: selected })
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: selected,
+    store: selected,
+  })
   expect(saveCandle.mock.invocationCallOrder[2]).toBeLessThan(
     analyze.mock.invocationCallOrder[0] ?? 0,
   )
@@ -137,7 +142,12 @@ it('announces the decision and starts the next bot cycle exactly one hour after 
   await vi.advanceTimersByTimeAsync(1)
   await interrupted
   expect(getCandles).toHaveBeenNthCalledWith(4, pair, 1440)
-  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair, exchange: 'default', store: 'default' })
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: 'default',
+    store: 'default',
+  })
   expect(vi.getTimerCount()).toBe(0)
 })
 
@@ -145,4 +155,20 @@ it('propagates a rejected strategy after collection', async () => {
   const { run, analyze } = setup('check-strategy')
   analyze.mockRejectedValueOnce(new Error('strategy failed'))
   await expect(run()).rejects.toThrow('strategy failed')
+})
+
+it('uses the pre-collection instant for all intervals and the decision', async () => {
+  const { run, getCandles, saveCandle, analyze } = setup('check-strategy')
+  getCandles.mockImplementation(async () => {
+    vi.setSystemTime(now + 86_400_000)
+    return [candle, { ...candle, timestamp: now }]
+  })
+  await run()
+  expect(saveCandle).toHaveBeenCalledTimes(3)
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: 'default',
+    store: 'default',
+  })
 })

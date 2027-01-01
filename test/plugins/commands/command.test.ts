@@ -111,6 +111,7 @@ describe('command plugin', () => {
     })
 
     expect(analyze).toHaveBeenCalledWith({
+      asOf: expect.any(Number),
       exchange: 'fake',
       store: 'memory',
       pair: Pair.fromString('ETH/USDT'),
@@ -175,6 +176,7 @@ it('runs analyze once with default services for a supported pair', async () => {
   const { run, analyze, send } = setupCommands()
   await run('analyze')
   expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    asOf: expect.any(Number),
     exchange: 'fake',
     store: 'memory',
     pair: Pair.fromString('ETH/USDT'),

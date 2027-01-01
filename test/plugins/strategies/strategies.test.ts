@@ -35,8 +35,8 @@ function windows(daily = 1, h4 = 1, h1 = 1) {
   }
 }
 
-async function setup(data: ReturnType<typeof windows>) {
-  const app = new AppContext()
+async function setup(data: ReturnType<typeof windows>, now?: () => number) {
+  const app = new AppContext(now)
   const send = vi.fn<Notifier['send']>().mockResolvedValue(undefined)
   const getCandles = vi.fn<Store['getCandles']>(async (_, _pair, interval) => {
     if (interval === '1d' || interval === '4h' || interval === '1h') return data[interval]
@@ -49,6 +49,43 @@ async function setup(data: ReturnType<typeof windows>) {
 }
 
 describe('trend-following', () => {
+  it('replays one UTC instant across three windows regardless of clock drift and future rows', async () => {
+    const instant = asOf + 30 * 60_000
+    const clock = vi.fn(() => instant)
+    const data = windows()
+    const { strategy, getCandles, send } = await setup(data, clock)
+    const baseline = await strategy.analyze({ pair })
+    expect(clock).toHaveBeenCalledOnce()
+    expect(
+      getCandles.mock.calls.map(([, , interval, since, until]) => [interval, since, until]),
+    ).toEqual([
+      ['1d', new Date(asOf - 230 * 24 * hour), new Date(asOf)],
+      ['4h', new Date(asOf - 120 * 4 * hour), new Date(asOf)],
+      ['1h', new Date(asOf - 60 * hour), new Date(asOf)],
+    ])
+    for (const rows of Object.values(data)) {
+      for (const timestamp of [asOf - 1, asOf, asOf + 24 * hour]) {
+        rows.push({ timestamp, open: 2, close: 2, high: 3, low: 1, vwap: 2, volume: 1 })
+      }
+    }
+    clock.mockReturnValue(asOf + 365 * 24 * hour)
+    await expect(strategy.analyze({ pair, asOf: instant })).resolves.toEqual(baseline)
+    expect(clock).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledWith('Bougies récupérées | interval=1h | total=24 | valides=21')
+  })
+
+  it.each([
+    NaN,
+    Infinity,
+    -1,
+    1.5,
+    Number.MAX_SAFE_INTEGER,
+  ])('rejects invalid decision time %s before reading', async (invalid) => {
+    const { strategy, getCandles } = await setup(windows())
+    await expect(strategy.analyze({ pair, asOf: invalid })).rejects.toThrow('timestamp')
+    expect(getCandles).not.toHaveBeenCalled()
+  })
+
   it('scopes every timeframe to the requested exchange', async () => {
     const { strategy, getCandles } = await setup(windows())
     await strategy.analyze({ pair, exchange: 'custom' })
