@@ -38,7 +38,7 @@ function windows(daily = 1, h4 = 1, h1 = 1) {
 async function setup(data: ReturnType<typeof windows>) {
   const app = new AppContext()
   const send = vi.fn<Notifier['send']>().mockResolvedValue(undefined)
-  const getCandles = vi.fn<Store['getCandles']>(async (_, interval) => {
+  const getCandles = vi.fn<Store['getCandles']>(async (_, _pair, interval) => {
     if (interval === '1d' || interval === '4h' || interval === '1h') return data[interval]
     throw new Error(`Unexpected interval ${interval}`)
   })
@@ -49,6 +49,16 @@ async function setup(data: ReturnType<typeof windows>) {
 }
 
 describe('trend-following', () => {
+  it('scopes every timeframe to the requested exchange', async () => {
+    const { strategy, getCandles } = await setup(windows())
+    await strategy.analyze({ pair, exchange: 'custom' })
+    expect(getCandles.mock.calls.map(([exchange]) => exchange)).toEqual([
+      'custom',
+      'custom',
+      'custom',
+    ])
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(asOf)
@@ -74,7 +84,7 @@ describe('trend-following', () => {
     expect(decision).toEqual({ action, confidence, reason: `Trend Following BTC/EUR | ${summary}` })
     expect(send).toHaveBeenLastCalledWith(`Décision stratégie | pair=BTC/EUR | ${summary}`)
     expect(
-      getCandles.mock.calls.map(([requestedPair, interval]) => [requestedPair, interval]),
+      getCandles.mock.calls.map(([, requestedPair, interval]) => [requestedPair, interval]),
     ).toEqual([
       [pair, '1d'],
       [pair, '4h'],

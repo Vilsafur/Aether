@@ -41,6 +41,6 @@ describe('memory store plugin', () => {
     await store.saveCandle('fake', pair, timestamp, '1m', candle)
 
     // Verify that the candle was saved correctly
-    expect(await store.getCandles(pair, '1m')).toEqual([candle])
+    expect(await store.getCandles('fake', pair, '1m')).toEqual([candle])
   })
 })

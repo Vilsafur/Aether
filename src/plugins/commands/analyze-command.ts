@@ -51,8 +51,8 @@ const plugin: BasePlugin = {
             `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
           )
         }
-        await store.getCandles(pair, '1m')
-        const decision = await strategy.analyze({ pair })
+        await store.getCandles(exchangeName, pair, '1m')
+        const decision = await strategy.analyze({ pair, exchange: exchangeName, store: storeName })
 
         await notifier.send(
           `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,

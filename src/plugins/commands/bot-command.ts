@@ -46,7 +46,11 @@ const plugin: BasePlugin = {
           await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName)
           await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName)
 
-          const decision = await strategy.analyze({ pair })
+          const decision = await strategy.analyze({
+            pair,
+            exchange: exchangeName,
+            store: storeName,
+          })
 
           await notifier.send(
             `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,

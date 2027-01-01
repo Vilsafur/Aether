@@ -39,7 +39,7 @@ it('persists candle updates and reads by pair, interval and inclusive time after
 
   try {
     await withStore(path, async (store) => {
-      expect(await store.getCandles(pair, '1m')).toEqual([])
+      expect(await store.getCandles('fake', pair, '1m')).toEqual([])
       await store.saveCandle('fake', pair, last.timestamp, '1m', last)
       await store.saveCandle('fake', pair, first.timestamp, '1m', first)
       await store.saveCandle('fake', other, first.timestamp, '1m', first)
@@ -48,11 +48,13 @@ it('persists candle updates and reads by pair, interval and inclusive time after
     })
 
     await withStore(path, async (store) => {
-      expect(await store.getCandles(pair, '1m')).toMatchObject([first, updated])
-      expect(await store.getCandles(pair, '1m', new Date(last.timestamp))).toMatchObject([updated])
-      expect(await store.getCandles(pair, '1m', new Date(last.timestamp + 1))).toEqual([])
-      expect(await store.getCandles(other, '1m')).toMatchObject([first])
-      expect(await store.getCandles(pair, '1h')).toMatchObject([first])
+      expect(await store.getCandles('fake', pair, '1m')).toMatchObject([first, updated])
+      expect(await store.getCandles('fake', pair, '1m', new Date(last.timestamp))).toMatchObject([
+        updated,
+      ])
+      expect(await store.getCandles('fake', pair, '1m', new Date(last.timestamp + 1))).toEqual([])
+      expect(await store.getCandles('fake', other, '1m')).toMatchObject([first])
+      expect(await store.getCandles('fake', pair, '1h')).toMatchObject([first])
     })
   } finally {
     rmSync(dir, { recursive: true, force: true })

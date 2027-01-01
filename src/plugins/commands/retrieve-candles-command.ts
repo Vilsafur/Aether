@@ -67,13 +67,7 @@ const plugin: BasePlugin = {
         }
 
         for (const candle of candles) {
-          await store.saveCandle(
-            app.config.get('plugin.exchange'),
-            pair,
-            candle.timestamp,
-            interval,
-            candle,
-          )
+          await store.saveCandle(exchangeName, pair, candle.timestamp, interval, candle)
         }
 
         await notifier.send(
