@@ -16,3 +16,9 @@ L’examen de `npm ls --package-lock-only --all`, des usages de semver, de `src/
 ## Décision
 
 Corriger le verrou de dépendances en conservant les plages déclarées et en alignant Vitest et son fournisseur de couverture. Vérifier les deux audits, le graphe npm, l’installation propre, les contrôles du dépôt et le chargement natif de SQLite en mémoire. Aucun changement de seuil, aucune correction forcée. Un retour à l’ancien verrou suivi de `npm ci` réintroduirait les alertes et devrait rester limité aux diagnostics isolés.
+
+## Résultat de la correction
+
+Le verrou retient Vitest et ses modules en 4.1.12, Vite 8.1.7, PostCSS 8.5.23, nanoid 3.3.18, semver 7.8.6 et source-map-js 1.2.2. Le graphe inclut les dépendances de compilation requises par Vite, notamment Rolldown 1.1.8 et ses binaires par plateforme. Les entrées ciblées ont été résolues dans un répertoire temporaire, reprises avec leurs empreintes puis réconciliées par `npm install --package-lock-only --ignore-scripts` avec le manifeste original.
+
+Sur le lot 1 avec ce seul correctif, `npm ci`, `npm ls --all`, les deux audits (zéro alerte), le test SQLite en mémoire, le typage et la compilation réussissent. Les 11 erreurs Biome, les deux échecs FakeExchange sur 90 tests et les seuils de couverture non atteints restent ceux du lot 1 isolé. Le contrôle final combiné relève de la branche d’intégration.
