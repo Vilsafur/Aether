@@ -13,9 +13,19 @@ export class Money {
   private readonly atomicUnitFactor: number
 
   constructor(atomic: number, currency: string, atomicUnitFactor: number = 100) {
+    if (!Number.isSafeInteger(atomic)) {
+      throw new MoneyError('Atomic amount must be a safe integer')
+    }
+    if (!Number.isSafeInteger(atomicUnitFactor) || atomicUnitFactor <= 0) {
+      throw new MoneyError('Atomic unit factor must be a positive safe integer')
+    }
+    if (typeof currency !== 'string' || !currency || /\s/.test(currency)) {
+      throw new MoneyError('Currency must be a non-empty identifier without whitespace')
+    }
     this.atomic = atomic
     this.currency = currency
     this.atomicUnitFactor = atomicUnitFactor
+    Object.freeze(this)
   }
 
   static fromAtomic(atomic: number, currency: string, atomicUnitFactor: number = 100): Money {
@@ -38,60 +48,54 @@ export class Money {
     return this.atomic > 0
   }
 
-  add(other: Money): Money {
+  private assertCompatible(other: Money, operation: 'add' | 'subtract' | 'compare'): void {
     if (this.currency !== other.currency) {
       throw new MoneyError(
-        `Cannot add Money with different currencies: ${this.currency} and ${other.currency}`,
+        `Cannot ${operation} Money with different currencies: ${this.currency} and ${other.currency}`,
       )
     }
+    if (this.atomicUnitFactor !== other.atomicUnitFactor) {
+      throw new MoneyError(
+        `Cannot ${operation} Money with different atomic unit factors: ${this.atomicUnitFactor} and ${other.atomicUnitFactor}`,
+      )
+    }
+  }
+
+  add(other: Money): Money {
+    this.assertCompatible(other, 'add')
     return new Money(this.atomic + other.atomic, this.currency, this.atomicUnitFactor)
   }
 
   subtract(other: Money): Money {
-    if (this.currency !== other.currency) {
-      throw new MoneyError(
-        `Cannot subtract Money with different currencies: ${this.currency} and ${other.currency}`,
-      )
-    }
+    this.assertCompatible(other, 'subtract')
     return new Money(this.atomic - other.atomic, this.currency, this.atomicUnitFactor)
   }
 
   greaterThan(other: Money): boolean {
-    if (this.currency !== other.currency) {
-      throw new MoneyError(
-        `Cannot compare Money with different currencies: ${this.currency} and ${other.currency}`,
-      )
-    }
+    this.assertCompatible(other, 'compare')
     return this.atomic > other.atomic
   }
 
   lessThan(other: Money): boolean {
-    if (this.currency !== other.currency) {
-      throw new MoneyError(
-        `Cannot compare Money with different currencies: ${this.currency} and ${other.currency}`,
-      )
-    }
+    this.assertCompatible(other, 'compare')
     return this.atomic < other.atomic
   }
 
   equals(other: Money): boolean {
-    if (this.currency !== other.currency) {
-      throw new MoneyError(
-        `Cannot compare Money with different currencies: ${this.currency} and ${other.currency}`,
-      )
-    }
-    return this.atomic === other.atomic && this.currency === other.currency
+    this.assertCompatible(other, 'compare')
+    return this.atomic === other.atomic
   }
 
   toString(): string {
-    const atomic = (this.atomic % this.atomicUnitFactor).toLocaleString('en-US', {
-      minimumIntegerDigits: 2,
-      useGrouping: true,
-    })
-    const unit = Math.floor(this.atomic / this.atomicUnitFactor).toLocaleString('en-US', {
-      minimumIntegerDigits: 2,
-      useGrouping: true,
-    })
-    return `${unit}.${atomic} ${this.currency}`
+    // Keep non-decimal scales exact without introducing a rounding policy.
+    if (!/^10*$/.test(String(this.atomicUnitFactor))) {
+      return `${this.atomic}/${this.atomicUnitFactor} ${this.currency}`
+    }
+    const magnitude = BigInt(Math.abs(this.atomic))
+    const factor = BigInt(this.atomicUnitFactor)
+    const unit = (magnitude / factor).toLocaleString('en-US', { minimumIntegerDigits: 2 })
+    const decimals = String(factor).length - 1
+    const fraction = decimals ? `.${String(magnitude % factor).padStart(decimals, '0')}` : ''
+    return `${this.atomic < 0 ? '-' : ''}${unit}${fraction} ${this.currency}`
   }
 }
