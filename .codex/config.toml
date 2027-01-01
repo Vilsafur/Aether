@@ -1,0 +1,5 @@
+# Les agents héritent du modèle et du niveau de raisonnement de la session.
+# Limite volontaire pour maîtriser le coût et éviter les modifications concurrentes.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
