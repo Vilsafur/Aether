@@ -57,11 +57,7 @@ class KrakenExchange implements Exchange {
   constructor(app: AppContext) {
     this.app = app
 
-    this.client = new KrakenClient(
-      app.config.get('kraken.baseUrl'),
-      app.config.get('kraken.api.key'),
-      app.config.get('kraken.api.secret'),
-    )
+    this.client = new KrakenClient(app.config.get('kraken.baseUrl'))
   }
 
   async getCandles(pair: Pair, interval: number): Promise<Candle[]> {
@@ -110,7 +106,7 @@ class KrakenExchange implements Exchange {
   async isPairSupported(pair: Pair): Promise<boolean> {
     const assetPairs = await this.getAssetPairs()
     const entry = Object.entries(assetPairs).find(([, p]) => p.wsname === pair.toString())
-    
+
     return entry !== undefined
   }
 
@@ -143,9 +139,9 @@ class KrakenExchange implements Exchange {
 
   private async getAssetPairs(): Promise<AssetPairs> {
     if (this.assetPairs === undefined) {
-      const response = await this.client.publicRequest<AssetsResponse>(
-        '/0/public/AssetPairs?aclass_base=currency',
-      )
+      const response = await this.client.publicRequest<AssetsResponse>('/0/public/AssetPairs', {
+        aclass_base: 'currency',
+      })
 
       if (response.error.length !== 0) {
         throw new Error(response.error.join(','))
