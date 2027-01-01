@@ -1,5 +1,5 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
-import type { Candle, Exchange } from '../../contracts/Exchange.js'
+import type { Candle, Exchange, FeeRole } from '../../contracts/Exchange.js'
 import type { AppContext } from '../../core/AppContext.js'
 import { Pair } from '../../core/Pair.js'
 import { KrakenClient } from '../../utils/kraken-client.js'
@@ -55,25 +55,24 @@ function parseCandle(row: unknown): Candle {
   return { timestamp: seconds * 1000, open, high, low, close, volume, vwap }
 }
 
+type FeeSchedule = Record<string, { fee: unknown }>
+
 type KrakenTradeVolumeResponse = {
   error: string[]
   result: {
-    currency: string
-    volume: string
-    // Frais taker par paire
-    fees?: Record<string, KrakenTradeVolumeFee>
-    // Frais maker par paire
-    fees_maker?: Record<string, KrakenTradeVolumeFee>
+    fees?: FeeSchedule
+    fees_maker?: FeeSchedule
   }
 }
 
-type KrakenTradeVolumeFee = {
-  fee: string
-  minfee: string
-  maxfee: string
-  nextfee: string
-  nextvolume: string
-  tiervolume: string
+function feeCoefficient(value: unknown, makerSchedule: boolean): number {
+  const rebate = makerSchedule && typeof value === 'string' && value.startsWith('-')
+  const percent = decimal(rebate ? value.slice(1) : value)
+  const coefficient = Number(`${value}e-2`)
+  if (percent > 100 || (percent > 0 && coefficient === 0)) {
+    throw new Error('Frais Kraken hors limites')
+  }
+  return coefficient
 }
 
 interface AssetPairs {
@@ -151,7 +150,8 @@ class KrakenExchange implements Exchange {
     return entry !== undefined
   }
 
-  async getFee(pair: Pair): Promise<number> {
+  async getFee(pair: Pair, role: FeeRole = 'taker'): Promise<number> {
+    if (role !== 'maker' && role !== 'taker') throw new Error('Rôle de frais invalide')
     const pairHistoricalName = pair.getHistoricalName()
     if (!pairHistoricalName) {
       throw new Error(`Pas de nom historique pour la pair ${pair}`)
@@ -165,17 +165,13 @@ class KrakenExchange implements Exchange {
       throw new Error(response.error.join(', '))
     }
 
-    if (response.result.fees === undefined) {
-      throw new Error('Pas de frais récupéré')
-    }
-
-    const feeByPair = response.result.fees[pairHistoricalName]
-
-    if (!feeByPair) {
-      throw new Error(`Pas de frais trouvés pour la pair ${pair}`)
-    }
-
-    return parseFloat(feeByPair.fee) * 100
+    const common = response.result?.fees?.[pairHistoricalName]
+    if (!common) throw new Error('Barème Kraken absent pour la paire')
+    // A single schedule applies to both roles only when fees_maker is absent.
+    const distinctMaker = role === 'maker' && response.result.fees_maker !== undefined
+    const entry = distinctMaker ? response.result.fees_maker?.[pairHistoricalName] : common
+    if (!entry) throw new Error('Barème maker Kraken absent pour la paire')
+    return feeCoefficient(entry.fee, distinctMaker)
   }
 
   private async getAssetPairs(): Promise<AssetPairs> {

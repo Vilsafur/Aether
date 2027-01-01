@@ -1,5 +1,5 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
-import type { Candle, Exchange } from '../../contracts/Exchange.js'
+import type { Candle, Exchange, FeeRole } from '../../contracts/Exchange.js'
 import type { AppContext } from '../../core/AppContext.js'
 import { Pair } from '../../core/Pair.js'
 
@@ -58,7 +58,9 @@ class FakeExchange implements Exchange {
     return false
   }
 
-  async getFee(pair: Pair): Promise<number> {
+  async getFee(pair: Pair, role: FeeRole = 'taker'): Promise<number> {
+    // The simulated exchange has one schedule for both liquidity roles.
+    if (role !== 'maker' && role !== 'taker') throw new Error('Rôle de frais invalide')
     if (pair.equals(Pair.fromString('BTC/EUR'))) {
       return 0.001
     }
