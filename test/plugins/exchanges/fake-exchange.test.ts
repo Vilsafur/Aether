@@ -75,6 +75,18 @@ describe('fake exchange plugin', () => {
     expect(isSupportedLTC).toBe(false)
   })
 
+  it('keeps simulated fees consistent with the advertised pairs', async () => {
+    const app = new AppContext()
+    fakeExchangePlugin.setup(app)
+    const exchange = app.exchanges.get('fake')
+
+    await expect(exchange.getFee(Pair.fromString('BTC/EUR'))).resolves.toBe(0.001)
+    await expect(exchange.getFee(Pair.fromString('ETH/EUR'))).resolves.toBe(0.002)
+    const unsupported = Pair.fromString('XTC/EUR')
+    await expect(exchange.isPairSupported(unsupported)).resolves.toBe(false)
+    await expect(exchange.getFee(unsupported)).rejects.toThrow('No fee defined')
+  })
+
   it('should retrieve the list of supported pairs', async () => {
     const app = new AppContext()
 

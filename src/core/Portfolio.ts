@@ -1,12 +1,11 @@
-import { Money } from "./Money.js"
-import { Trade } from "./Trade.js"
+import { Money } from './Money.js'
+import type { Trade } from './Trade.js'
 
 interface Cashback {
   [currency: string]: Money
 }
 
 export class Portfolio {
-
   constructor(private cashBack: Cashback) {}
 
   getMoneyByCurrency(currency: string): Money | undefined {
@@ -45,10 +44,10 @@ export class Portfolio {
     switch (trade.order.side) {
       case 'buy':
         this.applyBuyTrade(trade)
-        break;
-        case 'sell':
+        break
+      case 'sell':
         this.applySellTrade(trade)
-        break;
+        break
     }
   }
 
@@ -59,21 +58,25 @@ export class Portfolio {
     // Currency utilisée
     const currencyUsed = this.cashBack[pair.getSecondCurrency()]
 
-    if (currencyUsed === undefined || currencyUsed.isZero() || currencyUsed.lessThan(trade.order.amount)) {
-      throw new Error(`Impossible d'acheter avec du ${pair.getSecondCurrency()}: rien dans le portefeuille`)
+    if (
+      currencyUsed === undefined ||
+      currencyUsed.isZero() ||
+      currencyUsed.lessThan(trade.order.amount)
+    ) {
+      throw new Error(
+        `Impossible d'acheter avec du ${pair.getSecondCurrency()}: rien dans le portefeuille`,
+      )
     }
 
     if (currencyBuy === undefined) {
-      this.cashBack[pair.getFirstCurrency()] = Money.fromAtomic(trade.quantity, pair.getFirstCurrency())
+      this.cashBack[pair.getFirstCurrency()] = Money.fromAtomic(
+        trade.quantity,
+        pair.getFirstCurrency(),
+      )
       return
     }
 
-    currencyBuy.add(
-      new Money(
-        trade.quantity,
-        pair.getFirstCurrency()
-      )
-    )
+    currencyBuy.add(new Money(trade.quantity, pair.getFirstCurrency()))
   }
 
   applySellTrade(trade: Trade) {
@@ -83,20 +86,24 @@ export class Portfolio {
     // Currency utilisée
     const currencyBuy = this.cashBack[pair.getSecondCurrency()]
 
-    if (currencyUsed === undefined || currencyUsed.isZero() || currencyUsed.lessThan(trade.order.amount)) {
-      throw new Error(`Impossible d'acheter avec du ${pair.getFirstCurrency()}: rien dans le portefeuille`)
+    if (
+      currencyUsed === undefined ||
+      currencyUsed.isZero() ||
+      currencyUsed.lessThan(trade.order.amount)
+    ) {
+      throw new Error(
+        `Impossible d'acheter avec du ${pair.getFirstCurrency()}: rien dans le portefeuille`,
+      )
     }
 
     if (currencyBuy === undefined) {
-      this.cashBack[pair.getSecondCurrency()] = Money.fromAtomic(trade.quantity, pair.getSecondCurrency())
+      this.cashBack[pair.getSecondCurrency()] = Money.fromAtomic(
+        trade.quantity,
+        pair.getSecondCurrency(),
+      )
       return
     }
 
-    currencyBuy.add(
-      new Money(
-        trade.quantity,
-        pair.getSecondCurrency()
-      )
-    )
+    currencyBuy.add(new Money(trade.quantity, pair.getSecondCurrency()))
   }
 }

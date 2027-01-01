@@ -41,7 +41,7 @@ const plugin: BasePlugin = {
         const looping = true
 
         while (looping) {
-          const mstart = (new Date()).getTime()
+          const mstart = new Date().getTime()
           await retrieveCandles(exchange, notifier, store, pair, '1d', exchangeName)
           await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName)
           await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName)
@@ -52,12 +52,10 @@ const plugin: BasePlugin = {
             `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
           )
 
-          const mfinish = (new Date()).getTime()
-          const diff = (3600000 - (mfinish - mstart))
+          const mfinish = new Date().getTime()
+          const diff = 3600000 - (mfinish - mstart)
 
-          await notifier.send(
-            `Attente de ${diff/1000}s avant la prochaine exécution`,
-          )
+          await notifier.send(`Attente de ${diff / 1000}s avant la prochaine exécution`)
 
           await sleep(diff)
         }

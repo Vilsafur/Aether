@@ -1,5 +1,5 @@
-import { Money } from "./Money.js";
-import { Order, Side } from "./Order.js";
+import type { Money } from './Money.js'
+import type { Order, Side } from './Order.js'
 
 export class Trade {
   constructor(

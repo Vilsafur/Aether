@@ -1,9 +1,8 @@
-import { Exchange, Interval } from "../contracts/Exchange.js"
-import { Notifier } from "../contracts/Notifier.js"
-import { Store } from "../contracts/Store.js"
-import { Pair } from "../core/Pair.js"
-import { getIntervalInMin } from "./kraken-client.js"
-
+import type { Exchange, Interval } from '../contracts/Exchange.js'
+import type { Notifier } from '../contracts/Notifier.js'
+import type { Store } from '../contracts/Store.js'
+import type { Pair } from '../core/Pair.js'
+import { getIntervalInMin } from './kraken-client.js'
 
 export const retrieveCandles = async (
   exchange: Exchange,
@@ -28,8 +27,7 @@ export const retrieveCandles = async (
   const now = Date.now()
 
   const closedCandles = candles.filter((candle) => {
-    const candleClosingTimestamp =
-      candle.timestamp + intervalInMilliseconds
+    const candleClosingTimestamp = candle.timestamp + intervalInMilliseconds
 
     return candleClosingTimestamp <= now
   })
@@ -42,17 +40,10 @@ export const retrieveCandles = async (
   }
 
   for (const candle of closedCandles) {
-    await store.saveCandle(
-      exchangeName,
-      pair,
-      candle.timestamp,
-      interval,
-      candle,
-    )
+    await store.saveCandle(exchangeName, pair, candle.timestamp, interval, candle)
   }
 
-  const ignoredCandlesCount =
-    candles.length - closedCandles.length
+  const ignoredCandlesCount = candles.length - closedCandles.length
 
   await notifier.send(
     `Récupération des bougies pour le couple de devises ${pair} sur l'exchange ${exchangeName} avec l'interval ${interval} effectuée avec succès. Bougies reçues : ${candles.length}, bougies clôturées enregistrées : ${closedCandles.length}, bougies ouvertes ignorées : ${ignoredCandlesCount}.`,

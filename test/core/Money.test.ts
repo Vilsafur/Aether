@@ -76,3 +76,69 @@ describe('Money', () => {
     expect(positiveMoney.isPositive()).toBe(true)
   })
 })
+
+describe('Money invariants', () => {
+  const invalidIntegers = [
+    0.1,
+    -0.5,
+    Number.NaN,
+    Infinity,
+    -Infinity,
+    Number.MAX_SAFE_INTEGER + 1,
+    Number.MIN_SAFE_INTEGER - 1,
+  ]
+
+  it.each(invalidIntegers)('rejects invalid atomic amount %s at both entry points', (amount) => {
+    expect(() => new Money(amount, 'EUR')).toThrow('Atomic amount')
+    expect(() => Money.fromAtomic(amount, 'EUR')).toThrow('Atomic amount')
+  })
+
+  it.each([0, -1, ...invalidIntegers])('rejects invalid unit factor %s', (factor) => {
+    expect(() => Money.fromAtomic(1, 'EUR', factor)).toThrow('Atomic unit factor')
+  })
+
+  it.each(['', ' ', 'EUR ', 'E UR'])('rejects ambiguous currency %s', (currency) => {
+    expect(() => new Money(1, currency)).toThrow('Currency')
+  })
+
+  it.each([
+    'add',
+    'subtract',
+    'greaterThan',
+    'lessThan',
+    'equals',
+  ] as const)('rejects incompatible scales in %s even for zero', (operation) => {
+    const amount = new Money(0, 'XBT', 100_000_000)
+    expect(() => amount[operation](new Money(0, 'XBT'))).toThrow('different atomic unit factors')
+  })
+
+  it('accepts both safe limits and rejects overflow in either direction', () => {
+    const min = new Money(Number.MIN_SAFE_INTEGER, 'EUR')
+    const max = new Money(Number.MAX_SAFE_INTEGER, 'EUR')
+    const one = new Money(1, 'EUR')
+    expect(() => max.add(one)).toThrow('Atomic amount')
+    expect(() => min.subtract(one)).toThrow('Atomic amount')
+    expect(min.add(max).isZero()).toBe(true)
+    expect(max.getAtomic()).toBe(Number.MAX_SAFE_INTEGER)
+    expect(min.getAtomic()).toBe(Number.MIN_SAFE_INTEGER)
+  })
+
+  it('preserves both operands and scale through arithmetic', () => {
+    const first = new Money(2, 'XBT', 100_000_000)
+    const second = Money.fromAtomic(3, 'XBT', 100_000_000)
+    expect(Object.isFrozen(first)).toBe(true)
+    expect(Reflect.set(first, 'atomic', 42)).toBe(false)
+    expect(first.add(second).subtract(second).equals(first)).toBe(true)
+    expect(first.subtract(second).toString()).toBe('-00.00000001 XBT')
+    expect(first.getAtomic()).toBe(2)
+    expect(second.getAtomic()).toBe(3)
+  })
+
+  it('formats valid scales exactly at the safe integer limit', () => {
+    expect(new Money(Number.MAX_SAFE_INTEGER, 'XBT', 100_000_000).toString()).toBe(
+      '90,071,992.54740991 XBT',
+    )
+    expect(new Money(12, 'JPY', 1).toString()).toBe('12 JPY')
+    expect(new Money(1, 'UNIT', 3).toString()).toBe('1/3 UNIT')
+  })
+})

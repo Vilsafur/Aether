@@ -46,12 +46,12 @@ const plugin: BasePlugin = {
         const strategy = app.strategies.get(strategyName)
         const notifier = app.notifiers.get(notifierName)
 
-        if (!exchange.isPairSupported(pair)) {
+        if (!(await exchange.isPairSupported(pair))) {
           throw new Error(
             `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
           )
         }
-        const candles = await store.getCandles(pair, '1m')
+        await store.getCandles(pair, '1m')
         const decision = await strategy.analyze({ pair })
 
         await notifier.send(
