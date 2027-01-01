@@ -36,6 +36,10 @@ export class Money {
     return this.atomic
   }
 
+  getAtomicUnitFactor(): number {
+    return this.atomicUnitFactor
+  }
+
   getCurrency(): string {
     return this.currency
   }

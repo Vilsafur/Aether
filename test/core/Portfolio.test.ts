@@ -37,7 +37,7 @@ describe.each([
     2,
     order,
     new Money(100, 'EUR'),
-    100,
+    new Money(100, 'USD'),
     new Money(0, 'EUR'),
     1_700_000_000_000,
   )

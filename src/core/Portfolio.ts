@@ -1,4 +1,4 @@
-import { Money } from './Money.js'
+import type { Money } from './Money.js'
 import type { Trade } from './Trade.js'
 
 interface Cashback {
@@ -69,14 +69,11 @@ export class Portfolio {
     }
 
     if (currencyBuy === undefined) {
-      this.cashBack[pair.getFirstCurrency()] = Money.fromAtomic(
-        trade.quantity,
-        pair.getFirstCurrency(),
-      )
+      this.cashBack[pair.getFirstCurrency()] = trade.credit
       return
     }
 
-    currencyBuy.add(new Money(trade.quantity, pair.getFirstCurrency()))
+    currencyBuy.add(trade.credit)
   }
 
   applySellTrade(trade: Trade) {
@@ -97,13 +94,10 @@ export class Portfolio {
     }
 
     if (currencyBuy === undefined) {
-      this.cashBack[pair.getSecondCurrency()] = Money.fromAtomic(
-        trade.quantity,
-        pair.getSecondCurrency(),
-      )
+      this.cashBack[pair.getSecondCurrency()] = trade.credit
       return
     }
 
-    currencyBuy.add(new Money(trade.quantity, pair.getSecondCurrency()))
+    currencyBuy.add(trade.credit)
   }
 }
