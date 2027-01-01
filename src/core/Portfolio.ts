@@ -1,103 +1,67 @@
 import type { Money } from './Money.js'
-import type { Trade } from './Trade.js'
-
-interface Cashback {
-  [currency: string]: Money
-}
+import { Trade } from './Trade.js'
 
 export class Portfolio {
-  constructor(private cashBack: Cashback) {}
+  private readonly balances = new Map<string, Money>()
 
-  getMoneyByCurrency(currency: string): Money | undefined {
-    return this.cashBack[currency]
+  constructor(initial: Record<string, Money>) {
+    for (const [currency, balance] of Object.entries(initial)) {
+      if (currency !== balance.getCurrency() || balance.getAtomic() < 0) {
+        throw new Error(`Solde initial invalide en ${currency}`)
+      }
+      this.balances.set(currency, balance)
+    }
   }
 
-  addMoney(newMoney: Money) {
-    const current = this.cashBack[newMoney.getCurrency()]
-    if (current) {
-      current.add(newMoney)
-      return
-    }
+  getMoneyByCurrency(currency: string): Money | undefined {
+    return this.balances.get(currency)
+  }
 
-    this.cashBack[newMoney.getCurrency()] = newMoney
+  addMoney(newMoney: Money): void {
+    if (newMoney.getAtomic() < 0) throw new Error('Dépôt négatif')
+    const currency = newMoney.getCurrency()
+    const current = this.balances.get(currency)
+    this.balances.set(currency, current ? current.add(newMoney) : newMoney)
+  }
+
+  private canSpend(amount: Money): boolean {
+    const balance = this.balances.get(amount.getCurrency())
+    return amount.isPositive() && balance !== undefined && !balance.lessThan(amount)
   }
 
   canBuy(amount: Money): boolean {
-    const current = this.cashBack[amount.getCurrency()]
-    if (current === undefined) {
-      return false
-    }
-
-    return current.greaterThan(amount) || current.equals(amount)
+    return this.canSpend(amount)
   }
 
   canSell(amount: Money): boolean {
-    const current = this.cashBack[amount.getCurrency()]
-    if (current === undefined) {
-      return false
-    }
-
-    return current.greaterThan(amount) || current.equals(amount)
+    return this.canSpend(amount)
   }
 
-  applyTrade(trade: Trade) {
-    switch (trade.order.side) {
-      case 'buy':
-        this.applyBuyTrade(trade)
-        break
-      case 'sell':
-        this.applySellTrade(trade)
-        break
+  applyTrade(trade: Trade): void {
+    if (!(trade instanceof Trade)) throw new Error('Transaction invalide')
+    const { debit, credit } = trade
+    const spent = debit.getCurrency()
+    const received = credit.getCurrency()
+    const available = this.balances.get(spent)
+    if (!available || available.lessThan(debit)) {
+      throw new Error(`Solde insuffisant en ${spent}`)
     }
+
+    // Prepare both amounts before any write, including credit scale and overflow checks.
+    const remaining = available.subtract(debit)
+    const current = this.balances.get(received)
+    const updated = current ? current.add(credit) : credit
+    this.balances.set(spent, remaining)
+    this.balances.set(received, updated)
   }
 
-  applyBuyTrade(trade: Trade) {
-    const pair = trade.order.pair
-    // Currency achetée
-    const currencyBuy = this.cashBack[pair.getFirstCurrency()]
-    // Currency utilisée
-    const currencyUsed = this.cashBack[pair.getSecondCurrency()]
-
-    if (
-      currencyUsed === undefined ||
-      currencyUsed.isZero() ||
-      currencyUsed.lessThan(trade.order.amount)
-    ) {
-      throw new Error(
-        `Impossible d'acheter avec du ${pair.getSecondCurrency()}: rien dans le portefeuille`,
-      )
-    }
-
-    if (currencyBuy === undefined) {
-      this.cashBack[pair.getFirstCurrency()] = trade.credit
-      return
-    }
-
-    currencyBuy.add(trade.credit)
+  applyBuyTrade(trade: Trade): void {
+    if (trade.order.side !== 'buy') throw new Error('Achat attendu')
+    this.applyTrade(trade)
   }
 
-  applySellTrade(trade: Trade) {
-    const pair = trade.order.pair
-    // Currency achetée
-    const currencyUsed = this.cashBack[pair.getFirstCurrency()]
-    // Currency utilisée
-    const currencyBuy = this.cashBack[pair.getSecondCurrency()]
-
-    if (
-      currencyUsed === undefined ||
-      currencyUsed.isZero() ||
-      currencyUsed.lessThan(trade.order.amount)
-    ) {
-      throw new Error(
-        `Impossible d'acheter avec du ${pair.getFirstCurrency()}: rien dans le portefeuille`,
-      )
-    }
-
-    if (currencyBuy === undefined) {
-      this.cashBack[pair.getSecondCurrency()] = trade.credit
-      return
-    }
-
-    currencyBuy.add(trade.credit)
+  applySellTrade(trade: Trade): void {
+    if (trade.order.side !== 'sell') throw new Error('Vente attendue')
+    this.applyTrade(trade)
   }
 }

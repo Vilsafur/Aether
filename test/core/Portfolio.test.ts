@@ -65,3 +65,72 @@ describe.each([
     expect(portfolio.getMoneyByCurrency(received)).toEqual(full)
   })
 })
+
+const usd = (n: number) => new Money(n, 'USD', 1000)
+const eur = (n: number) => new Money(n, 'EUR')
+const pair = Pair.fromString('USD/EUR')
+const buy = new Trade(1, Order.newOrderBuy(1, pair, eur(3000)), eur(2000), usd(1250), eur(3), 1)
+const sell = new Trade(2, Order.newOrderSell(2, pair, usd(2000)), eur(2000), usd(1250), eur(3), 2)
+
+function snapshot(portfolio: Portfolio) {
+  return ['USD', 'EUR', 'GBP'].map((code) => portfolio.getMoneyByCurrency(code))
+}
+
+it('owns balances and accumulates deposits without altering the input', () => {
+  const initial = { EUR: eur(20) }
+  const portfolio = new Portfolio(initial)
+  portfolio.addMoney(eur(30))
+  expect(initial.EUR).toEqual(eur(20))
+  initial.EUR = eur(1)
+  expect(portfolio.getMoneyByCurrency('EUR')).toEqual(eur(50))
+  expect(() => portfolio.addMoney(eur(-1))).toThrow(/négatif/)
+  expect(portfolio.getMoneyByCurrency('EUR')).toEqual(eur(50))
+  expect(portfolio.canBuy(eur(-1))).toBe(false)
+  expect(portfolio.canSell(eur(0))).toBe(false)
+  expect(() => new Portfolio({ USD: eur(3) })).toThrow(/initial/)
+  expect(() => new Portfolio({ EUR: eur(-1) })).toThrow(/initial/)
+})
+
+it('debits only the execution including fees, then credits the sale net of fees', () => {
+  const portfolio = new Portfolio({ EUR: eur(3000), USD: usd(250) })
+  portfolio.applyBuyTrade(buy)
+  expect(snapshot(portfolio)).toEqual([usd(1500), eur(497), undefined])
+  portfolio.applySellTrade(sell)
+  expect(snapshot(portfolio)).toEqual([usd(250), eur(2994), undefined])
+})
+
+it('keeps the original base and quote scales when creating balances', () => {
+  const buyer = new Portfolio({ EUR: eur(2503) })
+  buyer.applyTrade(buy)
+  expect(snapshot(buyer)).toEqual([usd(1250), eur(0), undefined])
+  const seller = new Portfolio({ USD: usd(1250) })
+  seller.applyTrade(sell)
+  expect(snapshot(seller)).toEqual([usd(0), eur(2497), undefined])
+})
+
+it.each([
+  { trade: buy, USD: usd(1), EUR: eur(2502) },
+  { trade: sell, USD: usd(1249), EUR: eur(2) },
+  { trade: buy, USD: new Money(1, 'USD'), EUR: eur(2503) },
+  { trade: sell, USD: usd(1250), EUR: new Money(0, 'EUR', 1000) },
+  { trade: buy, USD: usd(1), EUR: new Money(3000, 'EUR', 1000) },
+  { trade: sell, USD: new Money(2000, 'USD'), EUR: eur(2) },
+])('leaves all balances untouched on a fee shortfall or scale mismatch ($trade.tradeID)', ({
+  trade,
+  USD,
+  EUR,
+}) => {
+  const portfolio = new Portfolio({ USD, EUR, GBP: new Money(4, 'GBP') })
+  const before = snapshot(portfolio)
+  expect(() => portfolio.applyTrade(trade)).toThrow(/insuffisant|factor/)
+  expect(snapshot(portfolio)).toEqual(before)
+})
+
+it('rejects reversed sides and unvalidated executions before mutation', () => {
+  const portfolio = new Portfolio({ USD: usd(3000), EUR: eur(3000) })
+  const before = snapshot(portfolio)
+  expect(() => portfolio.applySellTrade(buy)).toThrow(/Vente/)
+  expect(() => portfolio.applyBuyTrade(sell)).toThrow(/Achat/)
+  expect(() => portfolio.applyTrade({ ...sell } as Trade)).toThrow(/invalide/)
+  expect(snapshot(portfolio)).toEqual(before)
+})
