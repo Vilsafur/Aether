@@ -3,9 +3,9 @@ import { dirname, join } from 'node:path'
 import Database, { type Database as DatabaseType } from 'better-sqlite3'
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import type { Candle, Interval } from '../../contracts/Exchange.js'
+import type { Notifier } from '../../contracts/Notifier.js'
 import type { Store } from '../../contracts/Store.js'
 import type { Pair } from '../../core/Pair.js'
-import { Notifier } from '../../contracts/Notifier.js'
 
 interface CandleRow {
   pair: string
@@ -21,7 +21,10 @@ interface CandleRow {
 class SQLiteStore implements Store {
   private readonly db: DatabaseType
 
-  constructor(dbPath: string, private readonly notifier: Notifier) {
+  constructor(
+    dbPath: string,
+    private readonly notifier: Notifier,
+  ) {
     mkdirSync(dirname(dbPath), { recursive: true })
     this.db = new Database(dbPath)
 
@@ -57,11 +60,11 @@ class SQLiteStore implements Store {
     const transaction = this.db.transaction(() => {
       for (const file of migrationFiles) {
         const alreadyApplied = hasMigration.get(file)
-        
+
         if (alreadyApplied) {
           continue
         }
-        
+
         this.notifier.send(`Migration: ${file}`)
         const sql = readFileSync(join(migrationsDir, file), 'utf8')
 
@@ -106,8 +109,7 @@ DO UPDATE SET
     close  = excluded.close,
     volume = excluded.volume,
     vwap   = excluded.vwap;
-`,
-    )
+`)
     stmt.run(
       exchange,
       pair.toString(),
