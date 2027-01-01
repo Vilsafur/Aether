@@ -7,9 +7,52 @@ import { KrakenClient } from '../../utils/kraken-client.js'
 type KrakenOHLCResponse = {
   error: string[]
   result: {
-    last: string
+    last: number
     [pair: string]: unknown
   }
+}
+
+function decimal(value: unknown): number {
+  if (typeof value !== 'string' || !/^\d+(?:\.\d+)?$/.test(value)) {
+    throw new Error('Décimale Kraken invalide')
+  }
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || (parsed === 0 && /[1-9]/.test(value))) {
+    throw new Error('Décimale Kraken hors limites')
+  }
+  return parsed
+}
+
+function parseCandle(row: unknown): Candle {
+  if (!Array.isArray(row) || row.length !== 8) throw new Error('Ligne OHLC Kraken invalide')
+  const [seconds, , , , , , , count] = row
+  if (
+    !Number.isSafeInteger(seconds) ||
+    seconds <= 0 ||
+    !Number.isSafeInteger(seconds * 1000) ||
+    !Number.isSafeInteger(count) ||
+    count < 0
+  ) {
+    throw new Error('Horodatage ou nombre de transactions Kraken invalide')
+  }
+  const open = decimal(row[1])
+  const high = decimal(row[2])
+  const low = decimal(row[3])
+  const close = decimal(row[4])
+  const vwap = decimal(row[5])
+  const volume = decimal(row[6])
+  if (low <= 0 || low > Math.min(open, close) || high < Math.max(open, close)) {
+    throw new Error('Prix OHLC Kraken incohérents')
+  }
+  // Kraken represents a window with no trades by a flat candle and a zero VWAP.
+  if (
+    count === 0
+      ? high !== low || vwap !== 0 || volume !== 0
+      : volume === 0 || vwap < low || vwap > high
+  ) {
+    throw new Error('VWAP ou volume Kraken incohérent')
+  }
+  return { timestamp: seconds * 1000, open, high, low, close, volume, vwap }
 }
 
 type KrakenTradeVolumeResponse = {
@@ -61,6 +104,9 @@ class KrakenExchange implements Exchange {
   }
 
   async getCandles(pair: Pair, interval: number): Promise<Candle[]> {
+    if (![1, 5, 15, 30, 60, 240, 1440, 10080, 21600].includes(interval)) {
+      throw new Error('Intervalle OHLC Kraken invalide')
+    }
     const notifier = this.app.notifiers.get(String(this.app.config.get('plugin.notifier')))
     await notifier.send(`Récupération des bougies pour ${pair}`)
     let historicalName = pair.getHistoricalName()
@@ -78,17 +124,12 @@ class KrakenExchange implements Exchange {
       throw new Error(`Kraken API error: ${result.error.join(', ')}`)
     }
 
-    const ohlcData = result.result[historicalName] as unknown as number[][]
-
-    return ohlcData.map((data) => ({
-      timestamp: data[0]! * 1000,
-      open: data[1]!,
-      high: data[2]!,
-      low: data[3]!,
-      close: data[4]!,
-      volume: data[6]!,
-      vwap: data[5]!,
-    }))
+    const rows = result.result?.[historicalName]
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('Série OHLC Kraken absente')
+    }
+    // The final row is provisional even if the request crosses a closing boundary.
+    return rows.slice(0, -1).map(parseCandle)
   }
 
   async getPairHistoricalName(pair: Pair): Promise<string> {

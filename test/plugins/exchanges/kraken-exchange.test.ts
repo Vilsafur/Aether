@@ -125,3 +125,90 @@ describe('Kraken transport isolation', () => {
     expect(timeout.mock.calls).toEqual([[10000], [10000]])
   })
 })
+
+describe('Kraken OHLC', () => {
+  const closed = [
+    1688671320,
+    '30300.3',
+    '30300.4',
+    '30291.4',
+    '30291.4',
+    '30294.7',
+    '2.13024789',
+    25,
+  ]
+  const provisional = [
+    1688671380,
+    '30291.8',
+    '30295.1',
+    '30291.8',
+    '30295.0',
+    '30293.8',
+    '1.01836275',
+    9,
+  ]
+
+  async function candles(rows: unknown, interval = 1, error: string[] = []) {
+    const app = new AppContext()
+    app.notifiers.register('console', { send: vi.fn() })
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(Response.json({ error, result: { XXBTZEUR: rows, last: 1688671380 } }))
+    vi.stubGlobal('fetch', fetch)
+    await kraken.setup(app)
+    return app.exchanges.get('kraken').getCandles(new Pair('XBT', 'EUR', 'XXBTZEUR'), interval)
+  }
+
+  it('converts closed candles and drops the provisional row regardless of receipt time', async () => {
+    await expect(candles([closed, provisional])).resolves.toEqual([
+      {
+        timestamp: 1688671320000,
+        open: 30300.3,
+        high: 30300.4,
+        low: 30291.4,
+        close: 30291.4,
+        vwap: 30294.7,
+        volume: 2.13024789,
+      },
+    ])
+    await expect(candles([provisional])).resolves.toEqual([])
+  })
+
+  it('keeps a flat zero-trade interval', async () => {
+    const flat = [1688671320, '1', '1', '1', '1', '0', '0', 0]
+    await expect(candles([flat, provisional])).resolves.toMatchObject([
+      { volume: 0, vwap: 0, close: 1 },
+    ])
+  })
+
+  it.each([
+    [0, 1.5],
+    [0, Number.MAX_SAFE_INTEGER],
+    [0, '1688671320'],
+    [1, ''],
+    [1, null],
+    [2, '30000'],
+    [3, '0'],
+    [4, '30291.4EUR'],
+    [5, 'Infinity'],
+    [5, '30000'],
+    [6, '-1'],
+    [6, '9'.repeat(310)],
+    [6, '0'],
+    [7, -1],
+    [7, 0],
+  ] as const)('rejects invalid field %i (%s) before returning any row', async (index, value) => {
+    const bad: unknown[] = [...closed]
+    bad[index] = value
+    await expect(candles([closed, bad, provisional])).rejects.toThrow(/Kraken/)
+  })
+
+  it('rejects unsupported intervals, API errors, missing series and truncated rows', async () => {
+    await expect(candles([closed], 2)).rejects.toThrow(/Intervalle/)
+    await expect(candles([], 1, ['EQuery:Unknown asset pair'])).rejects.toThrow(
+      /Unknown asset pair/,
+    )
+    await expect(candles(undefined)).rejects.toThrow(/absente/)
+    await expect(candles([closed.slice(0, 7), provisional])).rejects.toThrow(/Ligne/)
+  })
+})
