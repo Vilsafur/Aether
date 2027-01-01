@@ -1,14 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candle, Interval } from '../../../src/contracts/Exchange.js'
 import { AppContext } from '../../../src/core/AppContext.js'
 import { Pair } from '../../../src/core/Pair.js'
 import commandPlugin from '../../../src/plugins/commands/analyze-command.js'
+import feesPlugin from '../../../src/plugins/commands/retrieve-fees-command.js'
+
+beforeEach(() => {
+  for (const key of ['PLUGIN_EXCHANGE', 'PLUGIN_STRATEGY', 'PLUGIN_STORE', 'PLUGIN_NOTIFIER']) {
+    vi.stubEnv(key, undefined)
+  }
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe('command plugin', () => {
   it('registers the analyze command', () => {
     const app = new AppContext()
-    process.env['PLUGIN_EXCHANGE'] = 'fake'
-    process.env['PLUGIN_STORE'] = 'memory'
 
     commandPlugin.setup(app)
 
@@ -27,7 +36,7 @@ describe('command plugin', () => {
       {
         flags: '-s, --strategy <name>',
         description: 'Stratégie à utiliser',
-        defaultValue: 'always-buy',
+        defaultValue: 'trend-following',
       },
       {
         flags: '-n, --notifier <name>',
@@ -39,8 +48,6 @@ describe('command plugin', () => {
 
   it('throws when pair is missing', async () => {
     const app = new AppContext()
-    process.env['PLUGIN_EXCHANGE'] = 'fake'
-    process.env['PLUGIN_STORE'] = 'memory'
 
     commandPlugin.setup(app)
 
@@ -56,61 +63,8 @@ describe('command plugin', () => {
     ).rejects.toThrow('Le couple de devises est obligatoire.')
   })
 
-  it('runs analyze flow with default services', async () => {
-    const app = new AppContext()
-    process.env['PLUGIN_EXCHANGE'] = 'fake'
-    process.env['PLUGIN_STORE'] = 'memory'
-
-    const analyze = vi.fn(async () => ({
-      action: 'buy' as const,
-      confidence: 0.75,
-      reason: 'Signal de test',
-    }))
-    const send = vi.fn(async () => {})
-
-    app.exchanges.register('fake', {
-      getCandles: vi.fn(async () => []),
-      isPairSupported: vi.fn(async () => true),
-      getSupportedPairs: vi.fn(async () => [Pair.fromString('BTC/USDT')]),
-      getPairHistoricalName: vi.fn(async () => 'XBTUSD'),
-      getFee: vi.fn(async () => 0.4),
-    })
-    app.strategies.register('always-buy', { analyze })
-    app.notifiers.register('console', { send })
-    app.stores.register('memory', {
-      getCandles: vi.fn(async () => []),
-      saveCandle: vi.fn(
-        async (
-          _exchange: string,
-          _pair: Pair,
-          _timestamp: number,
-          _interval: Interval,
-          _candle: Candle,
-        ) => {},
-      ),
-    })
-
-    commandPlugin.setup(app)
-
-    const command = app.commands.get('analyze')
-
-    await command.run({
-      args: {
-        values: ['BTC/USDT'],
-      },
-      options: {},
-    })
-
-    expect(analyze).toHaveBeenCalledWith({
-      pair: Pair.fromString('BTC/USDT'),
-    })
-    expect(send).toHaveBeenCalledWith('Décision pour BTC/USDT : BUY - Signal de test')
-  })
-
   it('runs analyze flow with custom services', async () => {
     const app = new AppContext()
-    process.env['PLUGIN_EXCHANGE'] = 'fake'
-    process.env['PLUGIN_STORE'] = 'memory'
 
     const analyze = vi.fn(async () => ({
       action: 'hold' as const,
@@ -161,4 +115,71 @@ describe('command plugin', () => {
     })
     expect(send).toHaveBeenCalledWith('Décision pour ETH/USDT : HOLD - Pas assez de signal')
   })
+})
+
+function setupCommands() {
+  const app = new AppContext()
+  const isPairSupported = vi.fn(async () => true)
+  const getPairHistoricalName = vi.fn(async () => 'ETHUSDT')
+  const getFee = vi.fn(async () => 0.4)
+  const getCandles = vi.fn(async () => [])
+  const analyze = vi.fn(async () => ({
+    action: 'buy' as const,
+    confidence: 0.75,
+    reason: 'Signal de test',
+  }))
+  const send = vi.fn(async () => {})
+
+  app.exchanges.register('fake', {
+    isPairSupported,
+    getPairHistoricalName,
+    getFee,
+    getCandles: vi.fn(async () => []),
+    getSupportedPairs: vi.fn(async () => []),
+  })
+  app.stores.register('memory', { getCandles, saveCandle: vi.fn(async () => {}) })
+  app.strategies.register('trend-following', { analyze })
+  app.notifiers.register('console', { send })
+  commandPlugin.setup(app)
+  feesPlugin.setup(app)
+
+  const run = (name: string) =>
+    app.commands.get(name).run({ args: { values: ['ETH/USDT'] }, options: {} })
+
+  return { run, isPairSupported, getPairHistoricalName, getFee, getCandles, analyze, send }
+}
+
+describe.each(['analyze', 'retrieve-fees'])('%s pair validation', (name) => {
+  it.each(['unsupported', 'rejected'])('stops when pair validation is %s', async (failure) => {
+    const { run, isPairSupported, getPairHistoricalName, getFee, getCandles, analyze, send } =
+      setupCommands()
+    const error = new Error('validation unavailable')
+    if (failure === 'unsupported') {
+      isPairSupported.mockResolvedValueOnce(false)
+      await expect(run(name)).rejects.toThrow("ETH/USDT n'est pas supporté par l'exchange fake")
+    } else {
+      isPairSupported.mockRejectedValueOnce(error)
+      await expect(run(name)).rejects.toBe(error)
+    }
+
+    expect(isPairSupported).toHaveBeenCalledExactlyOnceWith(Pair.fromString('ETH/USDT'))
+    for (const downstream of [getPairHistoricalName, getFee, getCandles, analyze, send]) {
+      expect(downstream).not.toHaveBeenCalled()
+    }
+  })
+})
+
+it('runs analyze once with default services for a supported pair', async () => {
+  const { run, analyze, send } = setupCommands()
+  await run('analyze')
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair: Pair.fromString('ETH/USDT') })
+  expect(send).toHaveBeenCalledExactlyOnceWith('Décision pour ETH/USDT : BUY - Signal de test')
+})
+
+it('retrieves fees once with the historical name for a supported pair', async () => {
+  const { run, getPairHistoricalName, getFee, send } = setupCommands()
+  await run('retrieve-fees')
+  expect(getPairHistoricalName).toHaveBeenCalledOnce()
+  expect(getFee).toHaveBeenCalledExactlyOnceWith(new Pair('ETH', 'USDT', 'ETHUSDT'))
+  expect(send).toHaveBeenCalledOnce()
 })
