@@ -1,10 +1,10 @@
 # Aether — Plan de livraison validé par le Product Owner
 
-Le [rapport validé](audit-fb7afe2.md) motive les 33 [issues GitHub](https://github.com/Vilsafur/Aether/issues). Chaque ligne renvoie au ticket de référence, avec ses critères testables. Rechercher l’identifiant et le périmètre parmi les tickets ouverts et fermés avant toute création. Les anciennes cases de TODO.md ne constituent pas une file de travail supplémentaire.
+Le [rapport validé](audit-fb7afe2.md) motive les 33 premières missions du [backlog GitHub](https://github.com/Vilsafur/Aether/issues). Chaque ligne renvoie au ticket de référence, avec ses critères testables. Rechercher l’identifiant et le périmètre parmi les tickets ouverts et fermés avant toute création. Les anciennes cases de TODO.md ne constituent pas une file de travail supplémentaire.
 
 ## Décision du Product Owner
 
-Le Product Owner a autorisé la clôture de la phase 0 le 2 janvier 2027. Le [jalon](https://github.com/Vilsafur/Aether/milestone/1) est fermé avec 17 issues terminées sur 17. Le lancement de la phase 1, le tag et la publication de v0.1.0 restent soumis à des décisions distinctes.
+Le Product Owner a autorisé la clôture de la phase 0 le 2 janvier 2027. Le [jalon](https://github.com/Vilsafur/Aether/milestone/1) est fermé avec 17 issues terminées sur 17. La [version v0.1.0](https://github.com/Vilsafur/Aether/releases/tag/v0.1.0) a été publiée. Seul le lot 1 de phase 1 a été autorisé. L’inscription d’AET-039 au backlog ne lance pas la phase 2.
 
 ## Livraisons vérifiées sur main
 
@@ -77,12 +77,22 @@ Référence nette de coûts et validation hors échantillon. AET-027 facultative
 | Mission | Priorité | Responsable | Prérequis |
 |---|---|---|---|
 | [AET-021 — Versionner les historiques](https://github.com/Vilsafur/Aether/issues/21) | P1 | data_analyst | AET-004 |
+| [AET-039 — Qualification et valorisation du dataset historique Kraken](https://github.com/Vilsafur/Aether/issues/53) | P0 | data_analyst | AET-021 pour le gel et le manifeste |
 | [AET-022 — Construire le backtest déterministe](https://github.com/Vilsafur/Aether/issues/22) | P1 | core_developer | AET-020, AET-021 |
 | [AET-023 — Modéliser les coûts d’exécution](https://github.com/Vilsafur/Aether/issues/23) | P1 | quant_researcher | AET-022 |
 | [AET-024 — Produire les métriques de performance](https://github.com/Vilsafur/Aether/issues/24) | P1 | data_analyst | AET-023 |
 | [AET-025 — Établir la référence Trend Following](https://github.com/Vilsafur/Aether/issues/25) | P1 | quant_researcher | AET-024 |
 | [AET-026 — Valider hors échantillon](https://github.com/Vilsafur/Aether/issues/26) | P1 | quant_researcher | AET-025 |
 | [AET-027 — Comparer des hypothèses alternatives](https://github.com/Vilsafur/Aether/issues/27) | P2 | quant_researcher | AET-026 |
+
+### AET-039 — Dépendances transverses
+
+[Audit préliminaire du PO et périmètre futur](kraken-historical-dataset.md). Mission planifiée, avec assistance ponctuelle de Core Developer et Quant Researcher et qualification indépendante par QA Engineer. Aucun changement de priorité ni de dépendance en phase 1.
+
+- **021 → 039** — AET-021 définit la méthode commune de versionnement. AET-039 l’applique à cet export et qualifie ses usages. Le relevé du PO est une entrée de la qualification.
+- **022 à 024** — Le moteur, les coûts et les métriques peuvent être testés sur des fixtures synthétiques. L’emploi de cet historique exige une version qualifiée. Les bougies seules ne démontrent pas les conditions d’exécution.
+- **025 et 026** — Pour cette source, fixer la version et les périodes qualifiées avant d’établir la référence, puis préserver le test chronologique réservé jusqu’à la validation hors échantillon.
+- **027** — Pour toute hypothèse alternative, prévoir un nouveau test réservé. Documenter si cette source ne permet pas une séparation suffisante.
 
 ## [Phase 3 — Paper trading et observabilité](https://github.com/Vilsafur/Aether/milestone/4)
 
