@@ -1,7 +1,7 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import type { Interval } from '../../contracts/Exchange.js'
 import { Pair } from '../../core/Pair.js'
-import { getIntervalInMin } from '../../utils/kraken-client.js'
+import { retrieveCandles } from '../../utils/candles.js'
 
 const plugin: BasePlugin = {
   name: 'retrieve-candles-command',
@@ -57,22 +57,7 @@ const plugin: BasePlugin = {
             `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
           )
         }
-        const candles = await exchange.getCandles(pair, getIntervalInMin(interval)) // Récupère les bougies avec un intervalle de 1 minute
-
-        if (candles.length === 0) {
-          await notifier.send(
-            `Aucune bougie trouvée pour le couple de devises ${pair} sur l'exchange ${exchangeName}.`,
-          )
-          return
-        }
-
-        for (const candle of candles) {
-          await store.saveCandle(exchangeName, pair, candle.timestamp, interval, candle)
-        }
-
-        await notifier.send(
-          `Récupération des bougies pour le couple de devises ${pair} sur l'exchange ${exchangeName} effectuée avec succès. Nombre de bougies récupérées : ${candles.length}.`,
-        )
+        await retrieveCandles(exchange, notifier, store, pair, interval, exchangeName, app.now())
       },
     })
   },

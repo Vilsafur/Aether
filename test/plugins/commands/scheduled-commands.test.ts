@@ -18,6 +18,14 @@ const candle = {
   vwap: 11,
 }
 
+function rows(minutes: number) {
+  const count = minutes === 1440 ? 220 : minutes === 240 ? 50 : 21
+  return Array.from({ length: count }, (_, i) => ({
+    ...candle,
+    timestamp: now - (count - i) * minutes * 60000,
+  }))
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ now })
   for (const key of ['EXCHANGE', 'STRATEGY', 'NOTIFIER', 'STORE']) {
@@ -34,7 +42,9 @@ function setup(name: string, custom = false) {
   const app = new AppContext()
   const key = custom ? 'override' : 'default'
   const isPairSupported = vi.fn<Exchange['isPairSupported']>().mockResolvedValue(true)
-  const getCandles = vi.fn<Exchange['getCandles']>().mockResolvedValue([candle])
+  const getCandles = vi
+    .fn<Exchange['getCandles']>()
+    .mockImplementation(async (_, minutes) => rows(minutes))
   const saveCandle = vi.fn<Store['saveCandle']>().mockResolvedValue(undefined)
   const send = vi.fn(async (_message: string) => {})
   const analyze = vi.fn(async () => ({
@@ -49,7 +59,12 @@ function setup(name: string, custom = false) {
     getFee: vi.fn(),
     getSupportedPairs: vi.fn(),
   })
-  app.stores.register(key, { saveCandle, getCandles: vi.fn() })
+  app.stores.register(key, {
+    saveCandle,
+    getCandles: vi.fn(async (_exchange, _pair, interval) =>
+      rows(interval === '1d' ? 1440 : interval === '4h' ? 240 : 60),
+    ),
+  })
   app.strategies.register(key, { analyze })
   app.notifiers.register(key, { send })
   bot.setup(app)
@@ -81,7 +96,7 @@ describe.each(['bot', 'check-strategy'])('%s', (name) => {
   it('propagates collection failures without analyzing partial data', async () => {
     const { run, getCandles, analyze } = setup(name)
     const error = new Error('market data unavailable')
-    getCandles.mockResolvedValueOnce([candle]).mockRejectedValueOnce(error)
+    getCandles.mockResolvedValueOnce(rows(1440)).mockRejectedValueOnce(error)
     await expect(run()).rejects.toBe(error)
     expect(getCandles).toHaveBeenCalledTimes(2)
     expect(analyze).not.toHaveBeenCalled()
@@ -100,17 +115,30 @@ it.each([
     [pair, 60],
   ])
   expect(saveCandle.mock.calls).toEqual(
-    ['1d', '4h', '1h'].map((interval) => [
-      custom ? 'override' : 'default',
-      pair,
-      candle.timestamp,
-      interval,
-      candle,
-    ]),
+    (
+      [
+        ['1d', 1440],
+        ['4h', 240],
+        ['1h', 60],
+      ] as const
+    ).flatMap(([interval, minutes]) =>
+      rows(minutes).map((row) => [
+        custom ? 'override' : 'default',
+        pair,
+        row.timestamp,
+        interval,
+        row,
+      ]),
+    ),
   )
   const selected = custom ? 'override' : 'default'
-  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair, exchange: selected, store: selected })
-  expect(saveCandle.mock.invocationCallOrder[2]).toBeLessThan(
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: selected,
+    store: selected,
+  })
+  expect(saveCandle.mock.invocationCallOrder[290]).toBeLessThan(
     analyze.mock.invocationCallOrder[0] ?? 0,
   )
 })
@@ -119,7 +147,7 @@ it('announces the decision and starts the next bot cycle exactly one hour after 
   const { run, getCandles, send, analyze } = setup('bot')
   const stop = new Error('second cycle interrupted')
   getCandles.mockRejectedValue(stop)
-  for (let i = 0; i < 3; i++) getCandles.mockResolvedValueOnce([candle])
+  for (const minutes of [1440, 240, 60]) getCandles.mockResolvedValueOnce(rows(minutes))
   analyze.mockImplementationOnce(async () => {
     vi.setSystemTime(now + 2_000)
     return { action: 'hold', confidence: 0.7, reason: 'Stable' }
@@ -137,7 +165,12 @@ it('announces the decision and starts the next bot cycle exactly one hour after 
   await vi.advanceTimersByTimeAsync(1)
   await interrupted
   expect(getCandles).toHaveBeenNthCalledWith(4, pair, 1440)
-  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair, exchange: 'default', store: 'default' })
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: 'default',
+    store: 'default',
+  })
   expect(vi.getTimerCount()).toBe(0)
 })
 
@@ -145,4 +178,69 @@ it('propagates a rejected strategy after collection', async () => {
   const { run, analyze } = setup('check-strategy')
   analyze.mockRejectedValueOnce(new Error('strategy failed'))
   await expect(run()).rejects.toThrow('strategy failed')
+})
+
+it('uses the pre-collection instant for all intervals and the decision', async () => {
+  const { run, getCandles, saveCandle, analyze } = setup('check-strategy')
+  getCandles.mockImplementation(async (_pair, minutes) => {
+    vi.setSystemTime(now + 86_400_000)
+    const interval = minutes === 1440 ? 86_400_000 : minutes === 240 ? 14_400_000 : 3_600_000
+    const count = minutes === 1440 ? 220 : minutes === 240 ? 50 : 21
+    const end = Math.floor(now / interval) * interval
+    return Array.from({ length: count }, (_, index) => {
+      const close = 10 + index / 100
+      return {
+        timestamp: end - (count - index) * interval,
+        open: close,
+        high: close + 1,
+        low: close - 1,
+        close,
+        volume: 5,
+        vwap: close,
+      }
+    })
+  })
+  await run()
+  expect(saveCandle).toHaveBeenCalledTimes(291)
+  expect(saveCandle.mock.calls.every(([, , timestamp]) => timestamp < now)).toBe(true)
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    pair,
+    asOf: now,
+    exchange: 'default',
+    store: 'default',
+  })
+})
+
+describe.each([1440, 240, 60])('missing %i minute data', (target) => {
+  it.each([
+    'empty',
+    'gap',
+    'stale',
+    'open',
+    'invalid',
+    'duplicate',
+  ])('blocks a %s response even with prior cached data', async (failure) => {
+    const { run, getCandles, analyze, send } = setup('check-strategy')
+    getCandles.mockImplementation(async (_, minutes) => {
+      const data = rows(minutes)
+      if (minutes !== target) return data
+      switch (failure) {
+        case 'empty':
+          return []
+        case 'open':
+          return [{ ...candle, timestamp: now }]
+        case 'gap':
+          return data.filter((_, i) => i !== 2)
+        case 'stale':
+          return data.map((row) => ({ ...row, timestamp: row.timestamp - minutes * 60000 }))
+        case 'duplicate':
+          return data.concat(data.slice(-1))
+        default:
+          return data.map((row) => ({ ...row, volume: -1 }))
+      }
+    })
+    await run()
+    expect(analyze).not.toHaveBeenCalled()
+    expect(send).toHaveBeenLastCalledWith(expect.stringContaining('Analyse bloquée'))
+  })
 })

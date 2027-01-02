@@ -4,6 +4,8 @@ export type StrategyAction = 'buy' | 'sell' | 'hold'
 
 export interface StrategyContext {
   pair: Pair
+  /** UTC timestamp in milliseconds, captured once before collection. */
+  asOf?: number
   exchange?: string
   store?: string
 }

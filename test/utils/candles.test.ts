@@ -94,3 +94,20 @@ it('does not announce success or attempt later writes after a storage failure', 
   expect(saveCandle).toHaveBeenCalledTimes(1)
   expect(send).not.toHaveBeenCalled()
 })
+
+it('freezes the cut-off before a request that returns after the next close', async () => {
+  const { retrieve, getCandles, saveCandle } = setup()
+  const closed = candle(now - 3_600_000)
+  getCandles.mockImplementationOnce(async () => {
+    vi.setSystemTime(now + 3_600_000)
+    return [closed, candle(now)]
+  })
+  await retrieve('1h')
+  expect(saveCandle).toHaveBeenCalledExactlyOnceWith(
+    'fixture',
+    pair,
+    closed.timestamp,
+    '1h',
+    closed,
+  )
+})

@@ -1,8 +1,17 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
-import type { Candle, Interval } from '../../contracts/Exchange.js'
+import type { Candle } from '../../contracts/Exchange.js'
 import type { Notifier } from '../../contracts/Notifier.js'
 import type { Strategy, StrategyContext, StrategyDecision } from '../../contracts/Strategy.js'
 import type { AppContext } from '../../core/AppContext.js'
+import { candleWindow, validateAsOf } from '../../utils/candles.js'
+import {
+  type DecisionInterval,
+  requiredBars,
+  validCandle,
+  windowIssue,
+} from '../../utils/market-window.js'
+
+type DecisionContext = StrategyContext & { asOf: number }
 
 type TrendDirection = 'bullish' | 'bearish' | 'neutral' | 'insufficient'
 
@@ -19,7 +28,8 @@ class TrendFollowingStrategy implements Strategy {
     this.notifier = this.app.notifiers.get(this.app.config.get('plugin.notifier'))
   }
 
-  async analyze(context: StrategyContext): Promise<StrategyDecision> {
+  async analyze(input: StrategyContext): Promise<StrategyDecision> {
+    const context: DecisionContext = { ...input, asOf: validateAsOf(input.asOf ?? this.app.now()) }
     await this.notifier.send(`Analyse Trend Following démarrée pour ${context.pair}`)
 
     const daily = await this.analyzeDailyTrend(context)
@@ -120,7 +130,7 @@ class TrendFollowingStrategy implements Strategy {
     return disagreement ? 0.9 : 0.6
   }
 
-  private async analyzeDailyTrend(context: StrategyContext): Promise<TimeframeAnalysis> {
+  private async analyzeDailyTrend(context: DecisionContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse de la tendance principale 1D')
 
     const candles = await this.getCandles(context, '1d', 230)
@@ -187,7 +197,7 @@ class TrendFollowingStrategy implements Strategy {
     }
   }
 
-  private async analyzeH4Confirmation(context: StrategyContext): Promise<TimeframeAnalysis> {
+  private async analyzeH4Confirmation(context: DecisionContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse de confirmation 4H')
 
     const candles = await this.getCandles(context, '4h', 120)
@@ -248,7 +258,7 @@ class TrendFollowingStrategy implements Strategy {
     }
   }
 
-  private async analyzeH1Execution(context: StrategyContext): Promise<TimeframeAnalysis> {
+  private async analyzeH1Execution(context: DecisionContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse d’exécution 1H')
 
     const candles = await this.getCandles(context, '1h', 60)
@@ -310,26 +320,18 @@ class TrendFollowingStrategy implements Strategy {
   }
 
   private async getCandles(
-    { pair, exchange, store }: StrategyContext,
-    interval: Interval,
+    { pair, exchange, store, asOf }: DecisionContext,
+    interval: DecisionInterval,
     candlesCount: number,
   ): Promise<Candle[]> {
-    const since = new Date()
-
-    if (interval === '1d') {
-      since.setDate(since.getDate() - candlesCount)
-    } else if (interval === '4h') {
-      since.setHours(since.getHours() - candlesCount * 4)
-    } else if (interval === '1h') {
-      since.setHours(since.getHours() - candlesCount)
-    }
+    const { since, until, duration } = candleWindow(asOf, interval, candlesCount)
 
     await this.notifier.send(
       [
         'Récupération bougies',
         `pair=${pair}`,
         `interval=${interval}`,
-        `since=${since.toISOString()}`,
+        `since=${new Date(since).toISOString()}`,
       ].join(' | '),
     )
 
@@ -338,13 +340,20 @@ class TrendFollowingStrategy implements Strategy {
       exchange ?? this.app.config.get('plugin.exchange'),
       pair,
       interval,
-      since,
+      new Date(since),
+      new Date(until),
     )
 
     const uniqueCandles = new Map<number, Candle>()
 
     for (const candle of candles) {
-      if (!this.isValidCandle(candle)) {
+      if (
+        !validCandle(candle) ||
+        !Number.isSafeInteger(candle.timestamp) ||
+        candle.timestamp < since ||
+        candle.timestamp >= until ||
+        candle.timestamp + duration > asOf
+      ) {
         continue
       }
 
@@ -364,47 +373,13 @@ class TrendFollowingStrategy implements Strategy {
       ].join(' | '),
     )
 
+    const issue = windowIssue(candles, interval, asOf)
+    if (issue) {
+      await this.notifier.send(`Analyse bloquée (${interval}) : ${issue}`)
+      // Preserve insufficient-sample diagnostics for the caller.
+      return filteredCandles.length < requiredBars[interval] ? filteredCandles : []
+    }
     return filteredCandles
-  }
-
-  private isValidCandle(candle: Candle): boolean {
-    const values = [
-      candle.timestamp,
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close,
-      candle.volume,
-      candle.vwap,
-    ]
-
-    if (values.some((value) => !Number.isFinite(value))) {
-      return false
-    }
-
-    if (
-      candle.timestamp <= 0 ||
-      candle.open <= 0 ||
-      candle.high <= 0 ||
-      candle.low <= 0 ||
-      candle.close <= 0 ||
-      candle.volume < 0 ||
-      candle.vwap <= 0
-    ) {
-      return false
-    }
-
-    if (
-      candle.high < candle.low ||
-      candle.high < candle.open ||
-      candle.high < candle.close ||
-      candle.low > candle.open ||
-      candle.low > candle.close
-    ) {
-      return false
-    }
-
-    return true
   }
 
   private relativeDistance(value: number, reference: number): number {

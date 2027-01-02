@@ -1,6 +1,8 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import { Pair } from '../../core/Pair.js'
 
+import { validateAsOf } from '../../utils/candles.js'
+
 const plugin: BasePlugin = {
   name: 'analyze-command',
   type: 'scheduler',
@@ -42,7 +44,6 @@ const plugin: BasePlugin = {
         const storeName = String(context.options.store ?? app.config.get('plugin.store'))
 
         const exchange = app.exchanges.get(exchangeName)
-        const store = app.stores.get(storeName)
         const strategy = app.strategies.get(strategyName)
         const notifier = app.notifiers.get(notifierName)
 
@@ -51,8 +52,13 @@ const plugin: BasePlugin = {
             `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
           )
         }
-        await store.getCandles(exchangeName, pair, '1m')
-        const decision = await strategy.analyze({ pair, exchange: exchangeName, store: storeName })
+        const asOf = validateAsOf(app.now())
+        const decision = await strategy.analyze({
+          pair,
+          asOf,
+          exchange: exchangeName,
+          store: storeName,
+        })
 
         await notifier.send(
           `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
