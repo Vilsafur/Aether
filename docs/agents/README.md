@@ -1,6 +1,6 @@
 # Équipe Aether — fonctionnement
 
-[Audit technique de référence](audit-fb7afe2.md) · [Backlog et avancement de la phase 0](backlog.md)
+[Audit technique de référence](audit-fb7afe2.md) · [Backlog et jalons](backlog.md)
 
 [Disponibilité des frais Kraken après AET-001](kraken-fees.md)
 
@@ -10,13 +10,12 @@ L'équipe est une configuration versionnée de profils Codex, pas huit processus
 
 1. Récupérer la branche qui contient cette configuration (ou la PR une fois fusionnée), ouvrir le dépôt dans un environnement de développement distinct et sans secrets réels.
 2. Dans le terminal du devcontainer ou une session Codex locale récente, lancer `codex` depuis la racine du dépôt. Le projet peut demander une approbation de confiance locale avant de charger `.codex/config.toml`; examiner ce qui est autorisé.
-3. Confirmer que les sous-agents sont disponibles. Les profils héritent du modèle/niveau de raisonnement choisi; la configuration limite les sous-agents concurrents à quatre (hors session principale).
-4. Demander explicitement une délégation. Exemple pour une première session sans modification :
+3. Pour une nouvelle session, suivre la [procédure de reprise](operations.md#reprise). Retrouver la mission et ses preuves avant de planifier du travail.
+4. Le Lead démarre seul. La limite de quatre sous-agents simultanés est un plafond. Vérifier leur disponibilité seulement si une compétence distincte ou une revue indépendante est nécessaire.
 
-> Agis comme le Lead d'Aether. Lis AGENTS.md, docs/agents/roadmap.md et les tickets existants. Lance en parallèle core_developer pour Money/Portfolio/Order/Trade, exchange_specialist pour les données Kraken et la simulation, et risk_manager pour les garde-fous. Chacun doit citer les fichiers et proposer des tests. Attends leurs conclusions, consolide une roadmap priorisée et annonce les éventuels désaccords. Ne modifie aucun fichier, ne contacte pas un compte réel et ne crée pas de tickets pour l'instant.
+Exemple de demande de reprise
 
-5. Dans Codex CLI, utiliser `/subagents` pour voir les fils de travail si cette commande est disponible dans la version installée. Les clients graphiques récents affichent aussi l'activité des sous-agents.
-6. Après revue, demander une première tâche limitée : préciser l'issue, les fichiers autorisés, les tests et les sorties. Demander une revue indépendante après l'implémentation.
+> Reprends la mission identifiée dans le point de reprise. Vérifie la branche, le SHA, les éventuelles opérations Git interrompues, les autorisations et les preuves. Poursuis uniquement le travail restant autorisé et conserve le prochain point de reprise.
 
 Documentation officielle : [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents), [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees), [Tâches planifiées](https://learn.chatgpt.com/docs/automations?surface=codex).
 
@@ -40,29 +39,13 @@ Le Lead fixe le périmètre, et cette table ne donne pas de permissions techniqu
 
 ## Workflow par tâche
 
-```mermaid
-flowchart TD
-    A["Issue ou hypothèse"] --> B["Lead : périmètre et critères"]
-    B --> C["Recherche / analyse ciblée"]
-    B --> D["Évaluation du risque"]
-    C --> E["Lead : décision d'expérimenter"]
-    D --> E
-    E --> F["Implémentation en branche isolée"]
-    F --> G["Tests et comparaison à la référence"]
-    G --> H["Revue QA indépendante"]
-    G --> I["Revue Risk indépendante"]
-    H --> J{"Critères satisfaits ?"}
-    I --> J
-    J -->|Non| E
-    J -->|Oui| K["PR et rapport soumis au PO"]
-    K --> L["Validation humaine (fusion / déploiement séparés)"]
-```
+Suivre la [procédure commune](operations.md), le [format de reprise](reprise.json) et les [modèles de preuves et revues](templates.md).
 
-- Une expérience infructueuse est un résultat à conserver, pas une fonctionnalité à forcer.
-- Le Lead assigne un agent à chaque périmètre et séquence le travail qui touche un contrat partagé.
-- Pour des tâches modifiant des fichiers, utiliser des branches/worktrees réellement séparés (ne pas supposer que le lancement de sous-agents isole automatiquement Git).
-- Les reviewers ne doivent pas avoir écrit le changement qu'ils approuvent. Un verdict favorable ne remplace pas l'approbation humaine.
-- Si les agents sont autorisés à écrire sur GitHub : création d'issues ou PR, pas de fusion automatique. Les logs et résultats bruts ne doivent pas être publiés dans le dépôt public.
+1. Cadrer la mission avec ses dépendances et les droits accordés. Une mission reprend à sa dernière étape vérifiée.
+2. Travailler sur une branche dédiée issue de main. Un seul auteur par fichier. Les sous-agents partagent le workspace sauf isolation explicite.
+3. Comparer les résultats à la référence et conserver aussi les échecs. Réutiliser les preuves admissibles. Une expérience infructueuse est un résultat à conserver.
+4. Obtenir les revues requises par [AGENTS.md](../../AGENTS.md). Une correction change le SHA et nécessite un nouveau verdict ciblé.
+5. Soumettre la PR autorisée au PO, vérifier chaque écriture et la CI distante. Seul le PO décide de la fusion et du déploiement.
 
 ## Cycle d'amélioration continue
 
@@ -75,7 +58,7 @@ Quand la télémétrie et le paper trading seront disponibles, l'ordonnanceur po
 | Chaque semaine | Quant Researcher | Sélectionner des hypothèses testables et préparer les expériences, y compris les résultats négatifs. |
 | Chaque semaine | Lead | Réviser le backlog existant, prioriser et soumettre le plan au PO. |
 | Par issue validée | Developer / Exchange / SRE | Implémenter une tâche isolée, sans toucher prod. |
-| À chaque PR | QA et Risk | Vérifier indépendamment les évolutions, signaler les blocages. |
+| PR à impact visé par AGENTS.md | QA et Risk | Vérifier indépendamment les évolutions, signaler les blocages. |
 | Sur incident simulé ou exporté | SRE | Diagnostic et proposition de correction/runbook. |
 
 ### Exemple de mission planifiée (lecture seule)

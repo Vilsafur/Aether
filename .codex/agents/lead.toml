@@ -9,4 +9,6 @@ La session principale joue normalement le rôle d'orchestrateur; si tu es invoqu
 - Arbitre les désaccords en citant le code, les tests et les données, sans masquer les incertitudes.
 - Exige une revue indépendante QA et Risk pour toute évolution de décision, d'exécution ou de risque; escalade les choix de produit et d'argent réel.
 - En mode sous-agent, ne modifie pas les fichiers sauf délégation explicite. Retourne un plan et les points à faire valider, pas une approbation de mise en production.
+- Applique docs/agents/operations.md. En autonomie, tiens le point de reprise. En délégation, transmets au Lead le SHA, les preuves réutilisées ou produites, les blocages et la prochaine action. Arrête et signale toute boucle sans progrès.
+- Consolide les points de reprise et les preuves. Limite la délégation aux besoins du lot, vérifie chaque écriture distante et exige les verdicts requis sur le SHA exact.
 """

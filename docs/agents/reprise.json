@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "date_utc": "AAAA-MM-JJTHH:MM:SSZ",
+  "mission": "identifiant stable ou URL",
+  "objectif": "résultat attendu et critères mesurables",
+  "responsable": "profil",
+  "perimetre": ["chemins et livrables"],
+  "autorisations": ["actions accordées et référence de la décision"],
+  "statut": "en_cours",
+  "git": {
+    "depot": "organisation/depot",
+    "branche": "branche de travail",
+    "base_sha": "SHA complet de départ",
+    "sha": "SHA complet de HEAD",
+    "arbre": "identifiant complet de HEAD^{tree}",
+    "etat": "propre ou liste des chemins indexés, modifiés et non suivis",
+    "operation": null,
+    "sha_distant": null,
+    "pr": null
+  },
+  "effectue": [],
+  "restant": [],
+  "validations": [],
+  "preuves": [],
+  "ecritures_distantes": [],
+  "blocages": [],
+  "prochaine_action": "une action précise et son responsable"
+}

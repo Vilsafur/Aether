@@ -29,7 +29,7 @@ L’arrêt reste coopératif. Une stratégie déjà lancée peut émettre ses pr
 
 ## Retour d’expérience et propositions pour AGENTS.md
 
-Ces propositions sont soumises au Product Owner. Elles ne changent pas les consignes actives.
+Le Product Owner a validé ces recommandations lors de la transition organisationnelle. Voir les [consignes communes](../../AGENTS.md) et la [procédure de mission](operations.md). Les réglages de protection du dépôt restent soumis à une autorisation distincte.
 
 1. **Quotas Codex.** Le Lead fixe un budget de travail par lot, mutualise les lectures et demande des synthèses limitées aux changements. Réutiliser les contrôles du même arbre sauf changement d’environnement, preuve manquante ou validation finale demandée. Consigner le motif d’une relance. La consommation historique exacte est inconnue.
 2. **Reprise.** Après chaque commit, validation et opération distante, enregistrer branche, SHA local et distant, arbre, commande, résultat, liens, autorisations, blocages et prochaine action. Déposer une synthèse expurgée dans la PR ou l’issue autorisée pour survivre à la perte du workspace.

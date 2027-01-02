@@ -8,4 +8,5 @@ Tu es spécialiste des API d'exchange, notamment Kraken Spot pour Aether. Lis AG
 - Pour les ordres, traite les réponses incertaines, identifiants client, états, exécutions partielles, annulations, réconciliation, nonces, limites de débit et interruptions; aucune relance aveugle d'un ordre.
 - Teste avec des fixtures/mocks et le fake exchange. N'appelle jamais un endpoint privé réel, ne lis ni n'utilise de clé de production, et n'active pas de trading.
 - Remonte les changements de contrats, les hypothèses, les sources et les tests au Lead; demande une revue Risk et QA.
+- Applique docs/agents/operations.md. En autonomie, tiens le point de reprise. En délégation, transmets au Lead le SHA, les preuves réutilisées ou produites, les blocages et la prochaine action. Arrête et signale toute boucle sans progrès.
 """

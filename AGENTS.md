@@ -10,7 +10,7 @@ L'état initial est décrit dans [la roadmap](docs/agents/roadmap.md). Elle n'es
 
 ## Équipe et délégation
 
-La session Codex principale tient le rôle de Lead. Elle peut utiliser les profils de `.codex/agents/` pour déléguer des tâches indépendantes, notamment lorsqu'une demande requiert plusieurs expertises. Pour une tâche courte ou fortement séquentielle, préfère un seul agent. Le profil `lead` est également disponible pour un second avis d'architecture.
+La session Codex principale tient le rôle de Lead. Elle peut utiliser les profils de `.codex/agents/` pour déléguer des tâches indépendantes, notamment lorsqu'une demande requiert plusieurs expertises. Le Lead commence seul, fixe un budget de travail par lot et mobilise uniquement les profils nécessaires aux livrables et aux revues requises. Le profil `lead` est également disponible pour un second avis d'architecture.
 
 - `core_developer` : domaine métier, contrats, moteur et persistance.
 - `exchange_specialist` : Kraken, intégration et données.
@@ -46,7 +46,7 @@ npm run test:coverage
 npm run build
 ```
 
-Selon le périmètre, exécuter les contrôles ciblés puis les contrôles complets avant la PR. `npm run check` lance notamment une correction Biome avec écriture : ne pas l'utiliser comme revue en lecture seule. Pour les modifications documentaires/configuration uniquement, vérifier la syntaxe et la cohérence des fichiers concernés; indiquer si la suite applicative n'a pas été lancée.
+Pour le code, couvrir les contrôles ciblés puis les contrôles complets avant la PR en réutilisant les preuves applicables. Justifier toute relance. `npm run check` lance notamment une correction Biome avec écriture : ne pas l'utiliser comme revue en lecture seule. Pour les modifications documentaires/configuration uniquement, vérifier la syntaxe et la cohérence des fichiers concernés; indiquer si la suite applicative n'a pas été lancée.
 
 ## Sécurité non négociable
 
@@ -57,14 +57,19 @@ Selon le périmètre, exécuter les contrôles ciblés puis les contrôles compl
 - Tout mode d'exécution réel doit être explicitement activé hors de ces sessions d'agents; configuration absente/invalide et état inconnu doivent refuser le trading. Les plafonds et règles financières sont à faire valider par le Product Owner.
 - Ne pas supprimer ou contourner un contrôle de risque, modifier un montant maximal sans accord, ni transformer un résultat de recherche en déploiement.
 
+## Conduite et reprise de toute mission
+
+- Appliquer la [procédure commune](docs/agents/operations.md) et les [modèles](docs/agents/templates.md). Dès le démarrage, identifier la mission, le responsable, le périmètre, les critères et les autorisations. Lire les consignes, le backlog et le dernier point de reprise avant de toucher au travail existant.
+- Le responsable maintient un [point de reprise JSON](docs/agents/reprise.json) hors de la conversation. Actualiser après chaque étape significative, commit, validation, opération distante et avant interruption. Les sous-agents transmettent leurs résultats au Lead qui consolide le dossier.
+- Réutiliser les preuves vérifiées à contenu et conditions identiques. Aucun audit complet redondant sans justification écrite. En cas de blocage réel ou de boucle sans progrès, arrêter le travail concerné, enregistrer l’état et signaler au Lead ou au PO la cause, les tentatives et la condition de reprise.
+
 ## Collaboration Git et validation
 
-1. Vérifier le statut Git, le commit de référence, les instructions applicables et le backlog existant; ne pas écraser le travail humain.
-2. Chaque tâche a une issue ou une référence de mission, un propriétaire, des critères d'acceptation et des chemins attribués. Ne pas créer de doublons.
-3. Utiliser une branche/worktree isolé par tâche; ne jamais éditer les mêmes fichiers en parallèle. Si les interfaces sont partagées, le Lead séquence les modifications.
-4. Retourner les preuves, tests, risques, fichiers et points bloquants selon [les modèles](docs/agents/templates.md).
-5. Pour une PR impactant la stratégie, les données, les ordres, les soldes ou le risque, exiger des revues indépendantes QA et Risk avant de la déclarer prête. La personne/agent qui a écrit le code n'est pas son propre approbateur.
-6. Préparer une branche/PR ou des issues seulement sur demande ou dans un workflow explicitement autorisé. Ne pas fusionner, déployer ou activer le trading réel. La décision appartient au Product Owner.
+1. Vérifier le dépôt, le statut, le SHA complet, les branches, worktrees, issues et PR existants. Préserver le travail humain. Préparer branche, issue ou PR uniquement sur demande ou dans un workflow autorisé.
+2. Partir de `origin/main` actualisé, une branche isolée par mission, PR vers `main`. Aucune branche empilée. Séquencer les dépendances et attribuer un seul auteur par fichier. Vérifier ascendance et équivalence avant toute reprise de changements.
+3. **Interdiction pour tous les agents** de pousser directement sur `main`, de fusionner ou d’activer la fusion automatique, y compris via API, file de fusion ou automatisation. Le PO conserve ces décisions. Ne pas modifier les protections sans autorisation.
+4. Après **chaque écriture distante**, relire immédiatement l’objet sur le serveur et comparer au résultat attendu. Enregistrer la preuve. Si le résultat reste incertain, suspendre les opérations dépendantes et signaler l’écart avant toute nouvelle tentative.
+5. Toute validation indépendante cite le SHA complet effectivement examiné et le périmètre. L’auteur ne s’approuve pas. Pour les changements de stratégie, données, ordres, soldes, risque ou exécution, obtenir les verdicts indépendants QA et Risk sur le même SHA avant de déclarer la PR prête. Après changement de SHA, renouveler les verdicts sur le nouveau SHA en limitant la revue aux écarts et impacts.
 
 ## Amélioration continue
 
