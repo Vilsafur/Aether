@@ -7,6 +7,8 @@ import { Config } from './Config.js'
 import { Registry } from './Registry.js'
 
 export class AppContext {
+  constructor(readonly now: () => number = () => Date.now()) {}
+
   readonly config = new Config()
   readonly exchanges = new Registry<Exchange>('exchange')
   readonly strategies = new Registry<Strategy>('strategy')

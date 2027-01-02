@@ -9,9 +9,14 @@ const plugin: BasePlugin = {
   setup(app) {
     app.commands.register('retrieve-fees', {
       name: 'retrieve-fees <pair>',
-      description: 'Récupère les bougies pour un couple de devises donné',
+      description: 'Récupère les frais pour un couple de devises donné',
 
       options: [
+        {
+          flags: '--role <role>',
+          description: 'Rôle de liquidité (maker ou taker)',
+          defaultValue: 'taker',
+        },
         {
           flags: '-e, --exchange <name>',
           description: 'Exchange à utiliser',
@@ -35,6 +40,9 @@ const plugin: BasePlugin = {
           throw new Error('Le couple de devises est obligatoire.')
         }
 
+        const role = context.options.role ?? 'taker'
+        if (role !== 'maker' && role !== 'taker') throw new Error('Rôle de frais invalide')
+
         const exchangeName = String(context.options.exchange ?? app.config.get('plugin.exchange'))
         const notifierName = String(context.options.notifier ?? app.config.get('plugin.notifier'))
 
@@ -49,11 +57,17 @@ const plugin: BasePlugin = {
 
         pair.setHistoricalName(await exchange.getPairHistoricalName(pair))
 
-        const fee = await exchange.getFee(pair)
-
-        await notifier.send(
-          `Récupération des frais pour le couple de devises ${pair} sur l'exchange ${exchangeName} effectuée avec succès. Prochains frais : ${fee}%`,
-        )
+        const fee =
+          role === 'maker' ? await exchange.getFee(pair, role) : await exchange.getFee(pair)
+        if (!Number.isFinite(fee) || Math.abs(fee) > 1 || (role === 'taker' && fee < 0)) {
+          throw new Error('Coefficient de frais invalide')
+        }
+        const percent = new Intl.NumberFormat('fr-FR', {
+          style: 'percent',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 20,
+        }).format(fee)
+        await notifier.send(`Frais ${role} pour ${pair} sur ${exchangeName} : ${percent}`)
       },
     })
   },

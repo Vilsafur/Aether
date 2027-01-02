@@ -1,6 +1,6 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import { Pair } from '../../core/Pair.js'
-import { retrieveCandles } from '../../utils/candles.js'
+import { retrieveCandles, validateAsOf } from '../../utils/candles.js'
 
 const plugin: BasePlugin = {
   name: 'check-strategy-command',
@@ -61,11 +61,12 @@ const plugin: BasePlugin = {
             `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
           )
         }
-        await retrieveCandles(exchange, notifier, store, pair, '1d', exchangeName)
-        await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName)
-        await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName)
+        const asOf = validateAsOf(app.now())
+        await retrieveCandles(exchange, notifier, store, pair, '1d', exchangeName, asOf)
+        await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName, asOf)
+        await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName, asOf)
 
-        await strategy.analyze({ pair, exchange: exchangeName, store: storeName })
+        await strategy.analyze({ pair, asOf, exchange: exchangeName, store: storeName })
       },
     })
   },
