@@ -2,9 +2,9 @@
 
 ## État au 2 janvier 2027
 
-Le [jalon de phase 0](https://github.com/Vilsafur/Aether/milestone/1) est fermé. Les PR #44 à #48 ont livré les douze missions et les cinq travaux de stabilisation. Voir le [backlog de référence](backlog.md), le [bilan sur main](phase0-closure.md) et les [notes préparatoires v0.1.0](../releases/v0.1.0.md).
+Le [jalon de phase 0](https://github.com/Vilsafur/Aether/milestone/1) est fermé. Les PR #44 à #48 ont livré les douze missions et les cinq travaux de stabilisation. Voir le [backlog de référence](backlog.md), le [bilan sur main](phase0-closure.md) et la [version v0.1.0 publiée](https://github.com/Vilsafur/Aether/releases/tag/v0.1.0).
 
-La phase 1 attend une décision du Product Owner. Le plan validé affecte la politique de risque à AET-013 et les réservations à AET-015. Ces deux éléments proposés initialement en phase 0 restent à réaliser.
+Le PO a autorisé uniquement le lot 1 de phase 1 (AET-013 et AET-014). La mission transverse [AET-039](https://github.com/Vilsafur/Aether/issues/53), P0 du [jalon de phase 2](https://github.com/Vilsafur/Aether/milestone/3), est planifiée sans démarrage. Elle appliquera le cadre de versionnement AET-021 au dataset historique Kraken. Sa qualification indépendante conditionnera l’utilisation de cet export en backtesting. Voir le [relevé du PO](kraken-historical-dataset.md) et les dépendances dans le backlog. La phase 2 reste soumise à une autorisation distincte.
 
 ## Périmètre historique
 
