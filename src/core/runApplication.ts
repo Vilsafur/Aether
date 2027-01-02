@@ -58,6 +58,11 @@ export async function runApplication(
     }
   }
 
+  // Keep the first signal's exit status even if a plugin fails while unwinding.
+  if (app.signal.aborted && exitCode !== 0) {
+    for (const failure of failures) console.error(failure)
+    return exitCode
+  }
   if (failures.length === 1) throw failures[0]
   if (failures.length > 1) throw new AggregateError(failures, 'Erreurs d’exécution et d’arrêt')
   return exitCode

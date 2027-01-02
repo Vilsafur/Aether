@@ -102,7 +102,7 @@ class KrakenExchange implements Exchange {
     this.client = new KrakenClient(app.config.get('kraken.baseUrl'))
   }
 
-  async getCandles(pair: Pair, interval: number): Promise<Candle[]> {
+  async getCandles(pair: Pair, interval: number, signal = this.app.signal): Promise<Candle[]> {
     if (![1, 5, 15, 30, 60, 240, 1440, 10080, 21600].includes(interval)) {
       throw new Error('Intervalle OHLC Kraken invalide')
     }
@@ -114,10 +114,14 @@ class KrakenExchange implements Exchange {
       pair.setHistoricalName(historicalName)
     }
 
-    const result = await this.client.publicRequest<KrakenOHLCResponse>('/0/public/OHLC', {
-      pair: historicalName,
-      interval: interval,
-    })
+    const result = await this.client.publicRequest<KrakenOHLCResponse>(
+      '/0/public/OHLC',
+      {
+        pair: historicalName,
+        interval,
+      },
+      signal,
+    )
 
     if (result.error.length > 0) {
       throw new Error(`Kraken API error: ${result.error.join(', ')}`)
@@ -176,9 +180,13 @@ class KrakenExchange implements Exchange {
 
   private async getAssetPairs(): Promise<AssetPairs> {
     if (this.assetPairs === undefined) {
-      const response = await this.client.publicRequest<AssetsResponse>('/0/public/AssetPairs', {
-        aclass_base: 'currency',
-      })
+      const response = await this.client.publicRequest<AssetsResponse>(
+        '/0/public/AssetPairs',
+        {
+          aclass_base: 'currency',
+        },
+        this.app.signal,
+      )
 
       if (response.error.length !== 0) {
         throw new Error(response.error.join(','))

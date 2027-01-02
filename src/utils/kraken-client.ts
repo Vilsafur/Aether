@@ -53,6 +53,7 @@ export class KrakenClient {
   async publicRequest<TResponse>(
     path: string,
     params: Record<string, string | number> = {},
+    signal?: AbortSignal,
   ): Promise<TResponse> {
     if (path !== '/0/public/OHLC' && path !== '/0/public/AssetPairs') {
       throw new Error('Kraken public path not allowed')
@@ -61,8 +62,13 @@ export class KrakenClient {
     for (const [key, value] of Object.entries(params)) {
       url.searchParams.set(key, String(value))
     }
+    signal?.throwIfAborted()
+    const timeout = AbortSignal.timeout(timeoutMs)
     return parseResponse<TResponse>(
-      await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }),
+      await fetch(url, {
+        redirect: 'error',
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      }),
     )
   }
 

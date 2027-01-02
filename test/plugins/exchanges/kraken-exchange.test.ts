@@ -107,6 +107,30 @@ describe('Kraken transport isolation', () => {
     await expect(client.privateRequest(fees)).rejects.toThrow('302')
   })
 
+  it.each(['AssetPairs', 'OHLC'])('forwards shutdown to the public %s request', async (route) => {
+    const app = new AppContext()
+    vi.spyOn(app.config, 'get').mockImplementation((key) =>
+      key === 'kraken.baseUrl' ? origin : 'fixture',
+    )
+    app.notifiers.register('fixture', { send: vi.fn() })
+    const fetch = vi.fn(async (_url, options) => {
+      app.shutdown.abort()
+      options.signal.throwIfAborted()
+    })
+    vi.stubGlobal('fetch', fetch)
+    await kraken.setup(app)
+    const exchange = app.exchanges.get('kraken')
+    const pair = Pair.fromString('XBT/EUR')
+    pair.setHistoricalName('XBTEUR')
+    const request =
+      route === 'OHLC' ? exchange.getCandles(pair, 60) : exchange.isPairSupported(pair)
+    const rejection = await request.catch((error: unknown) => error)
+    expect(app.signal.aborted).toBe(true)
+    expect(rejection).toBe(app.signal.reason)
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch.mock.calls[0]?.[0].pathname).toBe(`/0/public/${route}`)
+  })
+
   it('sets a bounded deadline on public and private requests', async () => {
     const signal = AbortSignal.abort(new Error('deadline'))
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal)

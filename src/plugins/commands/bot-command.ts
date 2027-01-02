@@ -32,33 +32,50 @@ const plugin: BasePlugin = {
         const strategy = app.strategies.get(strategyName)
         const notifier = app.notifiers.get(notifierName)
 
-        if (!(await exchange.isPairSupported(pair))) {
-          throw new Error(
-            `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
-          )
-        }
-
-        const looping = true
-
-        while (looping) {
-          const asOf = validateAsOf(app.now())
-          if (await collectDecisionWindows(exchange, notifier, store, pair, exchangeName, asOf)) {
-            const decision = await strategy.analyze({
-              pair,
-              asOf,
-              exchange: exchangeName,
-              store: storeName,
-            })
-
-            await notifier.send(
-              `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
+        const { signal } = app
+        if (signal.aborted) return
+        try {
+          if (!(await exchange.isPairSupported(pair))) {
+            throw new Error(
+              `Le couple de devises ${pair} n'est pas supporté par l'exchange ${exchangeName}.`,
             )
           }
-          const diff = 3600000 - (app.now() - asOf)
 
-          await notifier.send(`Attente de ${diff / 1000}s avant la prochaine exécution`)
+          while (!signal.aborted) {
+            const asOf = validateAsOf(app.now())
+            const ready = await collectDecisionWindows(
+              exchange,
+              notifier,
+              store,
+              pair,
+              exchangeName,
+              asOf,
+              signal,
+            )
+            if (signal.aborted) return
+            if (ready) {
+              const decision = await strategy.analyze({
+                pair,
+                asOf,
+                exchange: exchangeName,
+                store: storeName,
+              })
+              if (signal.aborted) return
 
-          await sleep(diff)
+              await notifier.send(
+                `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
+              )
+            }
+            if (signal.aborted) return
+            const diff = 3600000 - (app.now() - asOf)
+
+            await notifier.send(`Attente de ${diff / 1000}s avant la prochaine exécution`)
+
+            await sleep(diff, signal)
+          }
+        } catch (error) {
+          if (signal.aborted && error === signal.reason) return
+          throw error
         }
       },
     })

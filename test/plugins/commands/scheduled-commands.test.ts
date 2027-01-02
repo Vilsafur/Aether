@@ -1,10 +1,14 @@
+import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Exchange } from '../../../src/contracts/Exchange.js'
 import type { Store } from '../../../src/contracts/Store.js'
 import { AppContext } from '../../../src/core/AppContext.js'
 import { Pair } from '../../../src/core/Pair.js'
+import { PluginManager } from '../../../src/core/PluginManager.js'
+import { runApplication } from '../../../src/core/runApplication.js'
 import bot from '../../../src/plugins/commands/bot-command.js'
 import check from '../../../src/plugins/commands/check-strategy-command.js'
+import * as candles from '../../../src/utils/candles.js'
 
 const now = Date.UTC(2026, 0, 2)
 const pair = Pair.fromString('ETH/EUR')
@@ -38,7 +42,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-function setup(name: string, custom = false) {
+function services(custom = false) {
   const app = new AppContext()
   const key = custom ? 'override' : 'default'
   const isPairSupported = vi.fn<Exchange['isPairSupported']>().mockResolvedValue(true)
@@ -67,6 +71,13 @@ function setup(name: string, custom = false) {
   })
   app.strategies.register(key, { analyze })
   app.notifiers.register(key, { send })
+  return { app, isPairSupported, getCandles, saveCandle, send, analyze }
+}
+
+function setup(name: string, custom = false) {
+  const fixtures = services(custom)
+  const { app } = fixtures
+  const key = custom ? 'override' : 'default'
   bot.setup(app)
   check.setup(app)
   const run = (values = [pair.toString()]) =>
@@ -74,7 +85,7 @@ function setup(name: string, custom = false) {
       args: { values },
       options: custom ? { exchange: key, store: key, strategy: key, notifier: key } : {},
     })
-  return { run, isPairSupported, getCandles, saveCandle, send, analyze }
+  return { run, ...fixtures }
 }
 
 describe.each(['bot', 'check-strategy'])('%s', (name) => {
@@ -144,7 +155,7 @@ it.each([
 })
 
 it('announces the decision and starts the next bot cycle exactly one hour after the first', async () => {
-  const { run, getCandles, send, analyze } = setup('bot')
+  const { app, run, getCandles, send, analyze } = setup('bot')
   const stop = new Error('second cycle interrupted')
   getCandles.mockRejectedValue(stop)
   for (const minutes of [1440, 240, 60]) getCandles.mockResolvedValueOnce(rows(minutes))
@@ -158,13 +169,13 @@ it('announces the decision and starts the next bot cycle exactly one hour after 
   expect(send).toHaveBeenCalledWith('Attente de 3598s avant la prochaine exécution')
   await vi.advanceTimersByTimeAsync(3_597_999)
   expect(getCandles.mock.calls).toEqual([
-    [pair, 1440],
-    [pair, 240],
-    [pair, 60],
+    [pair, 1440, app.signal],
+    [pair, 240, app.signal],
+    [pair, 60, app.signal],
   ])
   await vi.advanceTimersByTimeAsync(1)
   await interrupted
-  expect(getCandles).toHaveBeenNthCalledWith(4, pair, 1440)
+  expect(getCandles).toHaveBeenNthCalledWith(4, pair, 1440, app.signal)
   expect(analyze).toHaveBeenCalledExactlyOnceWith({
     pair,
     asOf: now,
@@ -242,5 +253,145 @@ describe.each([1440, 240, 60])('missing %i minute data', (target) => {
     await run()
     expect(analyze).not.toHaveBeenCalled()
     expect(send).toHaveBeenLastCalledWith(expect.stringContaining('Analyse bloquée'))
+  })
+})
+
+describe('bot shutdown through the CLI', () => {
+  function simulation() {
+    const fixtures = services()
+    const { app } = fixtures
+    const signals = new EventEmitter()
+    const manager = new PluginManager(app, {
+      single: {},
+      enabled: ['store:default', 'scheduler:bot-command'],
+    })
+    const stopStore = vi.fn(async () => {})
+    const stopBot = vi.fn(async () => {})
+    const execute = () =>
+      runApplication(
+        app,
+        manager,
+        [
+          { type: 'store', name: 'default', version: '1', setup: () => {}, stop: stopStore },
+          { ...bot, stop: stopBot },
+        ],
+        ['node', 'aether', 'bot', pair.toString()],
+        signals,
+      )
+    return { ...fixtures, execute, signals, stopStore, stopBot, manager }
+  }
+
+  it.each([
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+  ] as const)('interrupts the wait on %s and keeps the first signal', async (signal, code) => {
+    const { execute, signals, getCandles, analyze, stopStore, stopBot, manager } = simulation()
+    const done = execute()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(analyze).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(1)
+    signals.emit(signal)
+    signals.emit('SIGTERM')
+    signals.emit('SIGINT')
+    expect(await done).toBe(code)
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(getCandles).toHaveBeenCalledTimes(3)
+    expect(analyze).toHaveBeenCalledOnce()
+    await manager.stopAll()
+    expect(stopBot).toHaveBeenCalledOnce()
+    expect(stopStore).toHaveBeenCalledOnce()
+    expect(stopBot).toHaveBeenCalledBefore(stopStore)
+    expect(signals.eventNames()).toEqual([])
+  })
+
+  it('cancels the in-flight exchange request before cleanup, even if a stop fails', async () => {
+    const { execute, signals, getCandles, analyze, stopStore, stopBot, saveCandle } = simulation()
+    const failed = new Error('stop failed')
+    stopBot.mockRejectedValueOnce(failed)
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const cancelled = vi.fn()
+      getCandles.mockImplementationOnce(
+        (_pair, _minutes, signal) =>
+          new Promise((_, reject) => {
+            signal?.addEventListener(
+              'abort',
+              () => {
+                cancelled()
+                reject(signal.reason)
+              },
+              { once: true },
+            )
+          }),
+      )
+      const done = execute()
+      await vi.advanceTimersByTimeAsync(0)
+      signals.emit('SIGTERM')
+      expect(await done).toBe(143)
+      expect(cancelled).toHaveBeenCalledBefore(stopBot)
+      expect(stopBot).toHaveBeenCalledOnce()
+      expect(stopBot).toHaveBeenCalledBefore(stopStore)
+      expect(stopStore).toHaveBeenCalledOnce()
+      expect(report).toHaveBeenCalledWith(expect.objectContaining({ errors: [failed] }))
+      expect(getCandles).toHaveBeenCalledOnce()
+      expect(saveCandle).not.toHaveBeenCalled()
+      expect(analyze).not.toHaveBeenCalled()
+    } finally {
+      report.mockRestore()
+    }
+  })
+
+  it('stops persisting rows when cancellation arrives during a write', async () => {
+    const { execute, signals, saveCandle, getCandles, analyze } = simulation()
+    saveCandle.mockImplementationOnce(async () => {
+      signals.emit('SIGTERM')
+    })
+    expect(await execute()).toBe(143)
+    expect(saveCandle).toHaveBeenCalledOnce()
+    expect(getCandles).toHaveBeenCalledOnce()
+    expect(analyze).not.toHaveBeenCalled()
+  })
+
+  it('checks cancellation between a successful collection and the decision', async () => {
+    const { execute, signals, analyze, saveCandle } = simulation()
+    const collect = candles.collectDecisionWindows
+    const spy = vi
+      .spyOn(candles, 'collectDecisionWindows')
+      .mockImplementationOnce(async (...args) => {
+        const ready = await collect(...args)
+        if (ready) signals.emit('SIGINT')
+        return ready
+      })
+    try {
+      expect(await execute()).toBe(130)
+      expect(saveCandle).toHaveBeenCalledTimes(291)
+      expect(analyze).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('does not analyze after the last interval was saved if shutdown has begun', async () => {
+    const { execute, signals, send, analyze, saveCandle } = simulation()
+    send.mockImplementation(async (message) => {
+      if (message.includes('interval 1h')) signals.emit('SIGINT')
+    })
+    expect(await execute()).toBe(130)
+    expect(saveCandle).toHaveBeenCalledTimes(291)
+    expect(analyze).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('discards the result of a strategy already running when shutdown begins', async () => {
+    const { execute, signals, send, analyze } = simulation()
+    analyze.mockImplementationOnce(async () => {
+      signals.emit('SIGTERM')
+      return { action: 'hold', confidence: 1, reason: 'Stable' }
+    })
+    expect(await execute()).toBe(143)
+    expect(send).not.toHaveBeenCalledWith(expect.stringContaining('Décision'))
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

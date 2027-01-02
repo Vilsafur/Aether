@@ -27,12 +27,17 @@ export const retrieveCandles = async (
   interval: Interval,
   exchangeName: string,
   asOf = Date.now(),
+  signal?: AbortSignal,
 ): Promise<Candle[]> => {
   validateAsOf(asOf)
   const intervalInMinutes = getIntervalInMin(interval)
   const intervalInMilliseconds = intervalInMinutes * 60_000
 
-  const candles = await exchange.getCandles(pair, intervalInMinutes)
+  signal?.throwIfAborted()
+  const candles = signal
+    ? await exchange.getCandles(pair, intervalInMinutes, signal)
+    : await exchange.getCandles(pair, intervalInMinutes)
+  signal?.throwIfAborted()
 
   if (candles.length === 0) {
     await notifier.send(
@@ -65,6 +70,7 @@ export const retrieveCandles = async (
 
   for (const candle of closedCandles) {
     await store.saveCandle(exchangeName, pair, candle.timestamp, interval, candle)
+    signal?.throwIfAborted()
   }
 
   const ignoredCandlesCount = candles.length - closedCandles.length
@@ -84,6 +90,7 @@ export async function collectDecisionWindows(
   pair: Pair,
   exchangeName: string,
   asOf: number,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   for (const interval of ['1d', '4h', '1h'] as const) {
     const rows = await retrieveCandles(
@@ -94,7 +101,9 @@ export async function collectDecisionWindows(
       interval,
       exchangeName,
       asOf,
+      signal,
     )
+    signal?.throwIfAborted()
     const issue = windowIssue(rows, interval, asOf)
     if (issue) {
       await notifier.send(

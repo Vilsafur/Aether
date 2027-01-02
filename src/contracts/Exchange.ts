@@ -15,7 +15,7 @@ export type Interval = '1m' | '5m' | '15m' | '1h' | '4h' | '1d'
 export type FeeRole = 'maker' | 'taker'
 
 export interface Exchange {
-  getCandles(pair: Pair, interval: number): Promise<Candle[]>
+  getCandles(pair: Pair, interval: number, signal?: AbortSignal): Promise<Candle[]>
 
   getPairHistoricalName(pair: Pair): Promise<string>
 
