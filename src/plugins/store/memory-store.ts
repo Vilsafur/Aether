@@ -4,26 +4,42 @@ import type { Store } from '../../contracts/Store.js'
 import type { Pair } from '../../core/Pair.js'
 
 class MemoryStore implements Store {
-  candles: Map<string, Map<number, Candle>> = new Map()
+  private readonly candles: Map<string, Map<number, Candle>> = new Map()
   async saveCandle(
-    _exchange: string,
+    exchange: string,
     pair: Pair,
     timestamp: number,
-    _interval: Interval,
+    interval: Interval,
     candle: Candle,
   ): Promise<void> {
-    if (!this.candles.has(pair.toString())) {
-      this.candles.set(pair.toString(), new Map())
+    if (!Number.isSafeInteger(timestamp) || timestamp !== candle.timestamp) {
+      throw new RangeError('Invalid candle timestamp')
     }
-    this.candles.get(pair.toString())?.set(timestamp, candle)
+    const key = JSON.stringify([exchange, pair.toString(), interval])
+    let series = this.candles.get(key)
+    if (!series) {
+      series = new Map()
+      this.candles.set(key, series)
+    }
+    series.set(timestamp, { ...candle })
   }
 
-  async getCandles(pair: Pair): Promise<Candle[]> {
-    const pairCandles = this.candles.get(pair.toString())
-    if (!pairCandles) {
-      return []
-    }
-    return Array.from(pairCandles.values())
+  async getCandles(
+    exchange: string,
+    pair: Pair,
+    interval: Interval,
+    since?: Date,
+    until?: Date,
+  ): Promise<Candle[]> {
+    const key = JSON.stringify([exchange, pair.toString(), interval])
+    const series = this.candles.get(key)
+    if (!series) return []
+    const start = since?.getTime() ?? -Infinity
+    const end = until?.getTime() ?? Infinity
+    return Array.from(series.values())
+      .filter(({ timestamp }) => timestamp >= start && timestamp < end)
+      .sort((a, b) => a.timestamp - b.timestamp)
+      .map((candle) => ({ ...candle }))
   }
 }
 

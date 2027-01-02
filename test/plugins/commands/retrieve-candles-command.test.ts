@@ -100,7 +100,7 @@ describe('retrieveCandle', () => {
       },
     ]
 
-    app.exchanges.register('fake', {
+    app.exchanges.register('override', {
       getCandles: vi.fn(async () => candles),
       isPairSupported: vi.fn(async () => true),
       getSupportedPairs: vi.fn(async () => [Pair.fromString('BTC/USDT')]),
@@ -118,9 +118,10 @@ describe('retrieveCandle', () => {
       args: {
         values: ['BTC/USDT'],
       },
-      options: {},
+      options: { exchange: 'override' },
     })
 
+    expect(saveCandle.mock.calls.map(([name]) => name)).toEqual(['override', 'override'])
     expect(saveCandle).toHaveBeenCalledTimes(2)
     expect(memory.candles.length).toEqual(2)
   })

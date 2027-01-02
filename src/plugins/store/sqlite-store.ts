@@ -8,7 +8,6 @@ import type { Store } from '../../contracts/Store.js'
 import type { Pair } from '../../core/Pair.js'
 
 interface CandleRow {
-  pair: string
   timestamp: number
   open: number
   high: number
@@ -87,6 +86,9 @@ class SQLiteStore implements Store {
     interval: Interval,
     candle: Candle,
   ): Promise<void> {
+    if (!Number.isSafeInteger(timestamp) || timestamp !== candle.timestamp) {
+      throw new RangeError('Invalid candle timestamp')
+    }
     const stmt = this.db.prepare(`
 INSERT INTO candles (
     exchange,
@@ -104,6 +106,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 ON CONFLICT(exchange, pair, interval, timestamp)
 DO UPDATE SET
+    open   = excluded.open,
     high   = excluded.high,
     low    = excluded.low,
     close  = excluded.close,
@@ -124,19 +127,30 @@ DO UPDATE SET
     )
   }
 
-  async getCandles(pair: Pair, interval: Interval, since?: Date): Promise<Candle[]> {
+  async getCandles(
+    exchange: string,
+    pair: Pair,
+    interval: Interval,
+    since?: Date,
+    until?: Date,
+  ): Promise<Candle[]> {
     let query = `
       SELECT *
       FROM candles
-      WHERE pair = ?
+      WHERE exchange = ? AND pair = ?
       AND interval = ?
     `
 
-    const params: unknown[] = [pair.toString(), interval]
+    const params: unknown[] = [exchange, pair.toString(), interval]
 
     if (since !== undefined) {
       query += ` AND timestamp >= ?`
       params.push(since.getTime())
+    }
+
+    if (until !== undefined) {
+      query += ` AND timestamp < ?`
+      params.push(until.getTime())
     }
 
     query += ` ORDER BY timestamp ASC`
@@ -144,7 +158,6 @@ DO UPDATE SET
     const candleRows = this.db.prepare(query).all(...params) as CandleRow[]
 
     return candleRows.map((row) => ({
-      pair: pair,
       timestamp: row.timestamp,
       open: row.open,
       high: row.high,

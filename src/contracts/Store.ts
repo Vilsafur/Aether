@@ -9,5 +9,12 @@ export interface Store {
     interval: Interval,
     candle: Candle,
   ): Promise<void>
-  getCandles(pair: Pair, interval: Interval, since?: Date): Promise<Candle[]>
+  /** Ascending unique candle opens in [since, until), scoped to this exchange and interval. */
+  getCandles(
+    exchange: string,
+    pair: Pair,
+    interval: Interval,
+    since?: Date,
+    until?: Date,
+  ): Promise<Candle[]>
 }

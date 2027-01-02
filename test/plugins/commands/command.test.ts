@@ -111,6 +111,8 @@ describe('command plugin', () => {
     })
 
     expect(analyze).toHaveBeenCalledWith({
+      exchange: 'fake',
+      store: 'memory',
       pair: Pair.fromString('ETH/USDT'),
     })
     expect(send).toHaveBeenCalledWith('Décision pour ETH/USDT : HOLD - Pas assez de signal')
@@ -172,7 +174,11 @@ describe.each(['analyze', 'retrieve-fees'])('%s pair validation', (name) => {
 it('runs analyze once with default services for a supported pair', async () => {
   const { run, analyze, send } = setupCommands()
   await run('analyze')
-  expect(analyze).toHaveBeenCalledExactlyOnceWith({ pair: Pair.fromString('ETH/USDT') })
+  expect(analyze).toHaveBeenCalledExactlyOnceWith({
+    exchange: 'fake',
+    store: 'memory',
+    pair: Pair.fromString('ETH/USDT'),
+  })
   expect(send).toHaveBeenCalledExactlyOnceWith('Décision pour ETH/USDT : BUY - Signal de test')
 })
 

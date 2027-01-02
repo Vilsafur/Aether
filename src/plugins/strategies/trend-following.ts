@@ -1,10 +1,8 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import type { Candle, Interval } from '../../contracts/Exchange.js'
 import type { Notifier } from '../../contracts/Notifier.js'
-import type { Store } from '../../contracts/Store.js'
 import type { Strategy, StrategyContext, StrategyDecision } from '../../contracts/Strategy.js'
 import type { AppContext } from '../../core/AppContext.js'
-import type { Pair } from '../../core/Pair.js'
 
 type TrendDirection = 'bullish' | 'bearish' | 'neutral' | 'insufficient'
 
@@ -15,12 +13,9 @@ interface TimeframeAnalysis {
 }
 
 class TrendFollowingStrategy implements Strategy {
-  private readonly store: Store
   private readonly notifier: Notifier
 
   constructor(private readonly app: AppContext) {
-    this.store = this.app.stores.get(this.app.config.get('plugin.store'))
-
     this.notifier = this.app.notifiers.get(this.app.config.get('plugin.notifier'))
   }
 
@@ -128,7 +123,7 @@ class TrendFollowingStrategy implements Strategy {
   private async analyzeDailyTrend(context: StrategyContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse de la tendance principale 1D')
 
-    const candles = await this.getCandles(context.pair, '1d', 230)
+    const candles = await this.getCandles(context, '1d', 230)
 
     if (candles.length < 220) {
       const reason = `Pas assez de bougies 1D : ${candles.length}/220`
@@ -195,7 +190,7 @@ class TrendFollowingStrategy implements Strategy {
   private async analyzeH4Confirmation(context: StrategyContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse de confirmation 4H')
 
-    const candles = await this.getCandles(context.pair, '4h', 120)
+    const candles = await this.getCandles(context, '4h', 120)
 
     if (candles.length < 50) {
       const reason = `Pas assez de bougies 4H : ${candles.length}/50`
@@ -256,7 +251,7 @@ class TrendFollowingStrategy implements Strategy {
   private async analyzeH1Execution(context: StrategyContext): Promise<TimeframeAnalysis> {
     await this.notifier.send('Analyse d’exécution 1H')
 
-    const candles = await this.getCandles(context.pair, '1h', 60)
+    const candles = await this.getCandles(context, '1h', 60)
 
     if (candles.length < 21) {
       const reason = `Pas assez de bougies 1H : ${candles.length}/21`
@@ -315,7 +310,7 @@ class TrendFollowingStrategy implements Strategy {
   }
 
   private async getCandles(
-    pair: Pair,
+    { pair, exchange, store }: StrategyContext,
     interval: Interval,
     candlesCount: number,
   ): Promise<Candle[]> {
@@ -338,7 +333,13 @@ class TrendFollowingStrategy implements Strategy {
       ].join(' | '),
     )
 
-    const candles = await this.store.getCandles(pair, interval, since)
+    const source = this.app.stores.get(store ?? this.app.config.get('plugin.store'))
+    const candles = await source.getCandles(
+      exchange ?? this.app.config.get('plugin.exchange'),
+      pair,
+      interval,
+      since,
+    )
 
     const uniqueCandles = new Map<number, Candle>()
 

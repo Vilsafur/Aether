@@ -1,4 +1,6 @@
-# Aether — roadmap initiale à instruire
+# Aether — roadmap initiale (archive)
+
+Le [backlog actualisé](backlog.md) fait référence pour les jalons, leur numérotation et le suivi depuis la fusion de la PR #44.
 
 Cette liste repose sur une lecture statique de la branche main à la révision `47c7b21af78f653867d5d22269cc13cec3386e41`. Les agents doivent reproduire et actualiser les constats avant d'ouvrir des issues ou de modifier le code. Aucun test applicatif n'a été exécuté pour établir cette roadmap.
 

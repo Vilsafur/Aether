@@ -1,10 +1,10 @@
 # Équipe Aether — fonctionnement
 
-[Audit technique de référence](audit-fb7afe2.md) · [Backlog GitHub et lot 1 validé](backlog.md)
+[Audit technique de référence](audit-fb7afe2.md) · [Backlog et avancement de la phase 0](backlog.md)
 
 [Disponibilité des frais Kraken après AET-001](kraken-fees.md)
 
-L'équipe est une configuration versionnée de profils Codex, pas huit processus qui tournent en permanence. Les profils peuvent être lancés indépendamment ou mobilisés par la session principale. Cette première version n'installe aucun ordonnanceur, ne lance pas le bot et ne configure ni CI ni accès de production.
+L'équipe est une configuration versionnée de profils Codex, pas huit processus qui tournent en permanence. Les profils peuvent être lancés indépendamment ou mobilisés par la session principale. La CI vérifie les PR et les pushs vers main sous Node 24. Elle ne lance pas le bot et ne dispose pas d’accès de production.
 
 ## Démarrage
 
