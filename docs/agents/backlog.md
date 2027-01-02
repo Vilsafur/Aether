@@ -4,9 +4,21 @@ Le [rapport validé](audit-fb7afe2.md) motive les 33 [issues GitHub](https://git
 
 ## Décision du Product Owner
 
-Le PO a validé le plan initial puis la stabilisation. Le Lead peut enchaîner les missions de phase 0, organiser les revues et ouvrir les PR. Le PO conserve les arbitrages structurels, les décisions financières, les fusions et la clôture de phase. Le passage à la phase 1 exige une autorisation distincte.
+Le Product Owner a autorisé la clôture de la phase 0 le 2 janvier 2027. Le [jalon](https://github.com/Vilsafur/Aether/milestone/1) est fermé avec 17 issues terminées sur 17. Le lancement de la phase 1, le tag et la publication de v0.1.0 restent soumis à des décisions distinctes.
 
-## Référence vérifiée après fusion
+## Livraisons vérifiées sur main
+
+| PR | Missions | Intégration |
+|---|---|---|
+| [#44](https://github.com/Vilsafur/Aether/pull/44) | 001, 005, 006, 011 et 034 à 038 | Lot 1 et stabilisation, `8f5bb1f` |
+| [#45](https://github.com/Vilsafur/Aether/pull/45) | 002, 003 | Bougies et stockage, `fc1e359` |
+| [#46](https://github.com/Vilsafur/Aether/pull/46) | 009, 010 | Fusion vers `phase0/lot2` après #45. Le commit `26009d9` est le parent de `5cff8ed` dans #47. Les arbres de `8958d10` et `26009d9` sont identiques. |
+| [#47](https://github.com/Vilsafur/Aether/pull/47) | 004 | Contrôle des fenêtres, `52b6839` |
+| [#48](https://github.com/Vilsafur/Aether/pull/48) | 007, 008, 012 | Les cinq commits sont dans main, jusqu’à `5a2ba50`. La reprise `bc3cccb` est vide. |
+
+Voir les [preuves de sortie et le retour d’expérience](phase0-closure.md) et les [notes v0.1.0](../releases/v0.1.0.md).
+
+## Stabilisation du lot 1
 
 La [PR #44](https://github.com/Vilsafur/Aether/pull/44) a été fusionnée manuellement dans `main` à la révision `8f5bb1f`. Les brouillons #35 à #38 ont été fermés sans fusion séparée. Les issues du lot 1 (#1, #5, #6, #11) et de stabilisation sont fermées. La [CI du push sur main](https://github.com/Vilsafur/Aether/actions/runs/53193752015) confirme 140 tests réussis, avec 92,90 % des instructions, 87,78 % des branches, 95,13 % des fonctions et 93,13 % des lignes couvertes.
 
@@ -18,17 +30,6 @@ La [PR #44](https://github.com/Vilsafur/Aether/pull/44) a été fusionnée manue
 | AET-037 | [#42](https://github.com/Vilsafur/Aether/issues/42) | Tests déterministes, seuils inchangés |
 | AET-038 | [#43](https://github.com/Vilsafur/Aether/issues/43) | Intégration du lot 1 et [restriction des frais privés](kraken-fees.md) |
 
-## Travaux de phase 0 après la PR #44
-
-| Lot | Missions | Dépendances d’intégration |
-|---|---|---|
-| 2 | 002 et 003 | Deux chantiers indépendants, normalisation et stockage |
-| 3 | 009 et 010 | Séquencer les modifications Kraken après 002 et l’horloge après 003 |
-| 4 | 004 et 007 | Valider les trois fenêtres à date commune et les unités des transactions après stabilisation des frais |
-| 5 | 008 et 012 | Intégrer la comptabilité après 007 et l’arrêt de la boucle après 004 |
-
-Les composants indépendants peuvent être préparés en parallèle sur des branches isolées. Les contrats et les dépendances sont vérifiés sur la branche d’intégration. Les statuts courants sont dans le [jalon GitHub](https://github.com/Vilsafur/Aether/milestone/1). Les avis QA et Risk portent sur les révisions examinées.
-
 ## Lecture du backlog
 
 P0 bloque la sortie du jalon. P1 appartient au parcours de validation. P2 est une recherche optionnelle. Les priorités de phase 3 sont proposées en P1. Le label planifié indique une mission en attente de lancement. Les rôles sont inscrits dans les tickets sans attribution à des comptes personnels.
@@ -37,7 +38,7 @@ Chaque jalon requiert la validation des précédents. Les dépendances directes 
 
 ## [Phase 0 — Fondations fiables](https://github.com/Vilsafur/Aether/milestone/1)
 
-Données reproductibles, soldes corrects et CI sans secrets.
+Jalon terminé. Les douze missions ci-dessous sont closes. Les critères de sortie couvrent les données reproductibles, les soldes et la CI sans secrets de production.
 
 | Mission | Priorité | Responsable | Prérequis |
 |---|---|---|---|

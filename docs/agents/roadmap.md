@@ -1,8 +1,14 @@
 # Aether — roadmap initiale (archive)
 
-Le [backlog actualisé](backlog.md) fait référence pour les jalons, leur numérotation et le suivi depuis la fusion de la PR #44.
+## État au 2 janvier 2027
 
-Cette liste repose sur une lecture statique de la branche main à la révision `47c7b21af78f653867d5d22269cc13cec3386e41`. Les agents doivent reproduire et actualiser les constats avant d'ouvrir des issues ou de modifier le code. Aucun test applicatif n'a été exécuté pour établir cette roadmap.
+Le [jalon de phase 0](https://github.com/Vilsafur/Aether/milestone/1) est fermé. Les PR #44 à #48 ont livré les douze missions et les cinq travaux de stabilisation. Voir le [backlog de référence](backlog.md), le [bilan sur main](phase0-closure.md) et les [notes préparatoires v0.1.0](../releases/v0.1.0.md).
+
+La phase 1 attend une décision du Product Owner. Le plan validé affecte la politique de risque à AET-013 et les réservations à AET-015. Ces deux éléments proposés initialement en phase 0 restent à réaliser.
+
+## Périmètre historique
+
+Le texte qui suit archive les propositions formulées à la révision `47c7b21af78f653867d5d22269cc13cec3386e41`. Pour les priorités et les critères actuels, consulter le backlog.
 
 ## État de départ
 
