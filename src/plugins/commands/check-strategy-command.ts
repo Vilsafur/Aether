@@ -1,6 +1,6 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import { Pair } from '../../core/Pair.js'
-import { retrieveCandles, validateAsOf } from '../../utils/candles.js'
+import { collectDecisionWindows, validateAsOf } from '../../utils/candles.js'
 
 const plugin: BasePlugin = {
   name: 'check-strategy-command',
@@ -62,9 +62,8 @@ const plugin: BasePlugin = {
           )
         }
         const asOf = validateAsOf(app.now())
-        await retrieveCandles(exchange, notifier, store, pair, '1d', exchangeName, asOf)
-        await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName, asOf)
-        await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName, asOf)
+        if (!(await collectDecisionWindows(exchange, notifier, store, pair, exchangeName, asOf)))
+          return
 
         await strategy.analyze({ pair, asOf, exchange: exchangeName, store: storeName })
       },

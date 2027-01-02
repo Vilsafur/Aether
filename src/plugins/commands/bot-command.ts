@@ -1,6 +1,6 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
 import { Pair } from '../../core/Pair.js'
-import { retrieveCandles, validateAsOf } from '../../utils/candles.js'
+import { collectDecisionWindows, validateAsOf } from '../../utils/candles.js'
 import { sleep } from '../../utils/time.js'
 
 const plugin: BasePlugin = {
@@ -42,21 +42,18 @@ const plugin: BasePlugin = {
 
         while (looping) {
           const asOf = validateAsOf(app.now())
-          await retrieveCandles(exchange, notifier, store, pair, '1d', exchangeName, asOf)
-          await retrieveCandles(exchange, notifier, store, pair, '4h', exchangeName, asOf)
-          await retrieveCandles(exchange, notifier, store, pair, '1h', exchangeName, asOf)
+          if (await collectDecisionWindows(exchange, notifier, store, pair, exchangeName, asOf)) {
+            const decision = await strategy.analyze({
+              pair,
+              asOf,
+              exchange: exchangeName,
+              store: storeName,
+            })
 
-          const decision = await strategy.analyze({
-            pair,
-            asOf,
-            exchange: exchangeName,
-            store: storeName,
-          })
-
-          await notifier.send(
-            `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
-          )
-
+            await notifier.send(
+              `Décision pour ${pair} : ${decision.action.toUpperCase()} - ${decision.reason}`,
+            )
+          }
           const diff = 3600000 - (app.now() - asOf)
 
           await notifier.send(`Attente de ${diff / 1000}s avant la prochaine exécution`)

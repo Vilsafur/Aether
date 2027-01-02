@@ -1,10 +1,15 @@
 import type { BasePlugin } from '../../contracts/BasePlugin.js'
-import type { Candle, Interval } from '../../contracts/Exchange.js'
+import type { Candle } from '../../contracts/Exchange.js'
 import type { Notifier } from '../../contracts/Notifier.js'
 import type { Strategy, StrategyContext, StrategyDecision } from '../../contracts/Strategy.js'
 import type { AppContext } from '../../core/AppContext.js'
-
 import { candleWindow, validateAsOf } from '../../utils/candles.js'
+import {
+  type DecisionInterval,
+  requiredBars,
+  validCandle,
+  windowIssue,
+} from '../../utils/market-window.js'
 
 type DecisionContext = StrategyContext & { asOf: number }
 
@@ -316,7 +321,7 @@ class TrendFollowingStrategy implements Strategy {
 
   private async getCandles(
     { pair, exchange, store, asOf }: DecisionContext,
-    interval: Interval,
+    interval: DecisionInterval,
     candlesCount: number,
   ): Promise<Candle[]> {
     const { since, until, duration } = candleWindow(asOf, interval, candlesCount)
@@ -343,7 +348,7 @@ class TrendFollowingStrategy implements Strategy {
 
     for (const candle of candles) {
       if (
-        !this.isValidCandle(candle) ||
+        !validCandle(candle) ||
         !Number.isSafeInteger(candle.timestamp) ||
         candle.timestamp < since ||
         candle.timestamp >= until ||
@@ -368,47 +373,13 @@ class TrendFollowingStrategy implements Strategy {
       ].join(' | '),
     )
 
+    const issue = windowIssue(candles, interval, asOf)
+    if (issue) {
+      await this.notifier.send(`Analyse bloquée (${interval}) : ${issue}`)
+      // Preserve insufficient-sample diagnostics for the caller.
+      return filteredCandles.length < requiredBars[interval] ? filteredCandles : []
+    }
     return filteredCandles
-  }
-
-  private isValidCandle(candle: Candle): boolean {
-    const values = [
-      candle.timestamp,
-      candle.open,
-      candle.high,
-      candle.low,
-      candle.close,
-      candle.volume,
-      candle.vwap,
-    ]
-
-    if (values.some((value) => !Number.isFinite(value))) {
-      return false
-    }
-
-    if (
-      candle.timestamp <= 0 ||
-      candle.open <= 0 ||
-      candle.high <= 0 ||
-      candle.low <= 0 ||
-      candle.close <= 0 ||
-      candle.volume < 0 ||
-      candle.vwap <= 0
-    ) {
-      return false
-    }
-
-    if (
-      candle.high < candle.low ||
-      candle.high < candle.open ||
-      candle.high < candle.close ||
-      candle.low > candle.open ||
-      candle.low > candle.close
-    ) {
-      return false
-    }
-
-    return true
   }
 
   private relativeDistance(value: number, reference: number): number {
